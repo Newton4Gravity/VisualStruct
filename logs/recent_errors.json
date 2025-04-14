@@ -20,6 +20,47 @@
         "url": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
         "line": 897
       }
+    },
+    {
+      "type": "js",
+      "message": "SyntaxError: Unexpected EOF",
+      "timestamp": "2025-04-14T23:58:09.121997",
+      "source_file": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+      "details": {
+        "url": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+        "line": 897
+      }
+    },
+    {
+      "type": "js",
+      "message": "SyntaxError: Unexpected EOF",
+      "timestamp": "2025-04-14T23:58:42.922275",
+      "source_file": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+      "details": {
+        "url": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+        "line": 898
+      }
+    },
+    {
+      "type": "js",
+      "message": "Uncaught SyntaxError: Invalid or unexpected token",
+      "timestamp": "2025-04-14T23:59:19.577039",
+      "source_file": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+      "details": {
+        "url": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+        "line": 897
+      },
+      "stack": "SyntaxError: Invalid or unexpected token"
+    },
+    {
+      "type": "js",
+      "message": "SyntaxError: Unexpected EOF",
+      "timestamp": "2025-04-14T23:59:21.797274",
+      "source_file": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+      "details": {
+        "url": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+        "line": 897
+      }
     }
   ]
 }
