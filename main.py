@@ -847,10 +847,16 @@ def index():
 MAX_RESOLUTION = (2048, 2048)
 MAX_SIZE_MB = 30
 
+# Create uploads folder if it doesn't exist
+UPLOAD_FOLDER = "uploads"
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
 @app.route('/upload/', methods=['POST']) 
 def handle_upload():
     """Handle file upload and processing for image analysis"""
     temp_path = None
+    resized_path = None
+    
     try:
         logger.info("Starting file upload processing in main.py")
         
@@ -870,96 +876,101 @@ def handle_upload():
         if not file_type.startswith('image/'):
             logger.warning(f"Invalid file type: {file_type}")
             return jsonify({"error": "Please upload an image file"}), 400
+            
+        # Save the uploaded file
+        from image_handler import resize_image, get_image_metadata, is_supported_format
+        from prompt_generator import generate_dalle_prompt
         
-        # Create a safe temporary file using tempfile
-        with tempfile.NamedTemporaryFile(delete=False, suffix='.jpg') as tmp_file:
-            temp_path = tmp_file.name
-            file.save(temp_path)
+        # Creating unique filename
+        unique_filename = f"upload_{int(time.time())}_{uuid.uuid4().hex}{os.path.splitext(file.filename)[1]}"
+        temp_path = os.path.join(UPLOAD_FOLDER, unique_filename)
+        file.save(temp_path)
+        
+        # Size validation
+        file_size = os.path.getsize(temp_path)
+        file_size_mb = file_size / (1024 * 1024)
+        
+        if file_size_mb > MAX_SIZE_MB:
+            return jsonify({
+                "error": f"File exceeds max size of {MAX_SIZE_MB}MB",
+                "detail": f"Your file is {file_size_mb:.2f}MB"
+            }), 413
             
-            # Size validation
-            file_size = os.path.getsize(temp_path)
-            file_size_mb = file_size / (1024 * 1024)
+        # Check if format is supported
+        if not is_supported_format(temp_path):
+            return jsonify({
+                "error": "Unsupported image format",
+                "detail": "Please upload a PNG, JPG, JPEG, or WEBP image"
+            }), 400
             
-            if file_size_mb > MAX_SIZE_MB:
-                return jsonify({
-                    "error": f"File exceeds max size of {MAX_SIZE_MB}MB",
-                    "detail": f"Your file is {file_size_mb:.2f}MB"
-                }), 413
+        # Create resized version for processing
+        resized_path = os.path.join(UPLOAD_FOLDER, f"resized_{unique_filename}")
+        resize_image(temp_path, resized_path, max_size=MAX_RESOLUTION[0])
+        
+        # Get metadata from resized image
+        try:
+            metadata = get_image_metadata(resized_path)
+            original_metadata = get_image_metadata(temp_path)
+        except Exception as e:
+            logger.error(f"Metadata extraction error: {str(e)}")
+            return jsonify({
+                "error": "Invalid image format",
+                "detail": "Could not process the image metadata"
+            }), 400
             
-            # Image processing
+        # Core processing with error handling
+        try:
+            # Open image for processing
+            image = Image.open(resized_path)
+            if image.mode != 'RGB':
+                image = image.convert("RGB")
+                
+            # Extract text using OCR
+            text_data = extract_text(image)
+            
+            # Detect objects
+            object_data = detect_objects(image)
+            
+            # Format results
+            structured = format_output(image, text_data, object_data)
+            
+            # Generate a prompt based on the analysis
             try:
-                # Open and preprocess image with error handling
-                try:
-                    image = Image.open(temp_path)
-                    if image.mode != 'RGB':
-                        image = image.convert("RGB")
-                except Exception as e:
-                    logger.error(f"Image opening error: {str(e)}")
-                    return jsonify({
-                        "error": "Invalid image format",
-                        "detail": "The file could not be identified as a valid image"
-                    }), 400
-                
-                # Store original dimensions
-                original_width, original_height = image.size
-                
-                # Auto-rotate based on EXIF data
-                try:
-                    image = ImageOps.exif_transpose(image)
-                except Exception as e:
-                    logger.warning(f"EXIF processing error: {str(e)}")
-                    # Continue even if EXIF processing fails
-                
-                # Resize to max resolution while maintaining aspect ratio
-                image.thumbnail(MAX_RESOLUTION)
-                new_width, new_height = image.size
-                
-                # Core processing with error handling
-                try:
-                    text_data = extract_text(image)
-                except Exception as e:
-                    logger.error(f"Text extraction error: {str(e)}")
-                    text_data = {"error": str(e), "content": ""}
-                
-                try:
-                    object_data = detect_objects(image)
-                except Exception as e:
-                    logger.error(f"Object detection error: {str(e)}")
-                    object_data = {"error": str(e), "items": []}
-                
-                # Format results
-                try:
-                    structured = format_output(image, text_data, object_data)
-                except Exception as e:
-                    logger.error(f"Result formatting error: {str(e)}")
-                    structured = {
-                        "metadata": {"image_type": "unknown"},
-                        "summary": {"description": "Processing error occurred"},
-                        "text": text_data,
-                        "objects": object_data
-                    }
-                
-                # Add metadata
-                structured["metadata"].update({
-                    "filename": file.filename,
-                    "size": file_size,
-                    "width": new_width,
-                    "height": new_height,
-                    "original_width": original_width,
-                    "original_height": original_height,
-                    "original_size": file_size,
-                    "processed_size": new_width * new_height * 3  # Approximate size after processing
-                })
-                
-                return jsonify(structured)
-                
+                image_type = structured["metadata"]["image_type"]
+                prompt = generate_dalle_prompt(
+                    metadata, 
+                    structured["summary"], 
+                    structured["text"]["blocks"] if "blocks" in structured["text"] else [], 
+                    context=image_type
+                )
+                structured["prompt"] = prompt
             except Exception as e:
-                logger.error(f"Image processing error: {str(e)}")
-                return jsonify({
-                    "error": "Image processing failed",
-                    "detail": str(e)
-                }), 500
-                
+                logger.error(f"Prompt generation error: {str(e)}")
+                structured["prompt"] = "Could not generate a prompt from this image."
+            
+            # Add metadata
+            structured["metadata"].update({
+                "filename": file.filename,
+                "size": file_size,
+                "width": metadata["width"],
+                "height": metadata["height"],
+                "original_width": original_metadata["width"],
+                "original_height": original_metadata["height"],
+                "original_size": file_size,
+                "format": metadata["format"],
+                "mode": metadata["mode"]
+            })
+            
+            logger.info(f"Successfully processed image: {file.filename}")
+            return jsonify(structured)
+            
+        except Exception as e:
+            logger.error(f"Image processing error: {str(e)}")
+            return jsonify({
+                "error": "Image processing failed",
+                "detail": str(e)
+            }), 500
+            
     except Exception as e:
         logger.error(f"Upload error: {str(e)}")
         return jsonify({
@@ -968,9 +979,10 @@ def handle_upload():
         }), 500
         
     finally:
-        # Clean up temp file
-        if temp_path and os.path.exists(temp_path):
-            try:
-                os.remove(temp_path)
-            except Exception as e:
-                logger.warning(f"Failed to remove temp file {temp_path}: {str(e)}")
+        # Clean up temp files
+        for path in [temp_path, resized_path]:
+            if path and os.path.exists(path):
+                try:
+                    os.remove(path)
+                except Exception as e:
+                    logger.warning(f"Failed to remove temp file {path}: {str(e)}")
