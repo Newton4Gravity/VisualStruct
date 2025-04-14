@@ -747,31 +747,30 @@ def index():
                     // Start the progress simulation
                     progressInterval = setInterval(updateProgress, stepDuration);
                     
-                    // Set up the XHR request for better upload tracking
-                    xhr.open('POST', '/upload/', true);
-                    
-                    // Handle XHR error
-                    xhr.onerror = function() {
-                        clearInterval(progressInterval);
-                        
-                        // Reject the promise with a network error
-                        reject(new Error('Network error occurred. Please check your connection and try again.'));
-                    };
-                    
-                    // Handle XHR abort
-                    xhr.onabort = function() {
-                        clearInterval(progressInterval);
-                        reject(new Error('Upload was aborted.'));
-                    };
-                    
-                    // Handle XHR timeout
-                    xhr.ontimeout = function() {
-                        clearInterval(progressInterval);
-                        reject(new Error('Upload timed out. Please try again with a smaller file or check your connection.'));
-                    };
-                    
                     // Create a promise for the XHR
                     const uploadPromise = new Promise((resolve, reject) => {
+                        // Set up the XHR request for better upload tracking
+                        xhr.open('POST', '/upload/', true);
+                        
+                        // Handle XHR error
+                        xhr.onerror = function() {
+                            clearInterval(progressInterval);
+                            
+                            // Reject the promise with a network error
+                            reject(new Error('Network error occurred. Please check your connection and try again.'));
+                        };
+                        
+                        // Handle XHR abort
+                        xhr.onabort = function() {
+                            clearInterval(progressInterval);
+                            reject(new Error('Upload was aborted.'));
+                        };
+                        
+                        // Handle XHR timeout
+                        xhr.ontimeout = function() {
+                            clearInterval(progressInterval);
+                            reject(new Error('Upload timed out. Please try again with a smaller file or check your connection.'));
+                        };
                         // Handle XHR load
                         xhr.onload = function() {
                             clearInterval(progressInterval);
