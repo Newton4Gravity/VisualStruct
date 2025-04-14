@@ -769,12 +769,12 @@ def index():
                         resultsContainer.appendChild(summaryDiv);
                         
                         // Text content if available
-                        if (data.text && data.text.content) {
+                        if (data.text) {
                             const textDiv = document.createElement('div');
                             textDiv.classList.add('result-section');
                             textDiv.innerHTML = `
                                 <h3>Extracted Text</h3>
-                                <div class="text-content">${formatTextContent(data.text.content)}</div>
+                                <div class="text-content">${formatTextContent(data.text.content || '')}</div>
                             `;
                             resultsContainer.appendChild(textDiv);
                         }
