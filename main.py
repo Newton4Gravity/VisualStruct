@@ -2,12 +2,20 @@ from flask import Flask, request, jsonify, render_template_string, Response
 import io
 import json
 import os
+import time
 from PIL import Image, ImageOps
-import asyncio
+import tempfile
 from werkzeug.utils import secure_filename
+import logging
+import uuid
 
-# Import only what we need
-from api.routes import MAX_RESOLUTION, MAX_SIZE_MB, format_output, extract_text, detect_objects
+# Configure logging
+logging.basicConfig(level=logging.INFO, 
+                   format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger('main')
+
+# Import API functions for handling image processing
+from api.routes import format_output, extract_text, detect_objects
 
 app = Flask(__name__)
 
@@ -441,700 +449,432 @@ def index():
             </div>
             
             <div class="upload-card">
-                <h2 class="upload-title">Analyze Your Document</h2>
+                <h2 class="upload-title">Analyze Your Image</h2>
                 
-                <div class="error-alert" id="error-message">
-                    Error message will appear here
+                <div class="error-alert" id="errorAlert">
+                    <strong>Error:</strong> <span id="errorMessage"></span>
                 </div>
                 
-                <div class="selected-file" id="selected-file">
-                    <span class="file-icon">📄</span>
-                    <span id="filename-display">No file selected</span>
+                <div class="selected-file" id="selectedFile">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="file-icon" viewBox="0 0 16 16">
+                        <path d="M4 0h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2zm0 1a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H4z"/>
+                        <path d="M6 11.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 0 1h-3a.5.5 0 0 1-.5-.5zM4 8a1 1 0 0 1 1-1h6a1 1 0 1 1 0 2H5a1 1 0 0 1-1-1z"/>
+                    </svg>
+                    <span id="fileName">filename.jpg</span>
                 </div>
                 
-                <form action="/upload/" method="post" enctype="multipart/form-data" id="upload-form">
-                    <div class="upload-zone" id="drop-zone">
-                        <div class="upload-icon">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="currentColor" viewBox="0 0 16 16">
-                                <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"/>
-                                <path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708z"/>
-                            </svg>
-                        </div>
-                        <p class="upload-text"><strong>Drag & Drop</strong> your file here</p>
-                        <p class="upload-hint">or click to browse files</p>
-                        <input type="file" name="file" id="file-input" accept="image/*">
+                <div class="upload-zone" id="uploadZone">
+                    <input type="file" id="fileInput" accept="image/*">
+                    <div class="upload-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"/>
+                            <path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708z"/>
+                        </svg>
                     </div>
-                    
-                    <button type="submit" class="analyze-btn" id="analyze-btn" disabled>
-                        Analyze Document
-                    </button>
-                </form>
+                    <h3 class="upload-text">Drag & drop your image here</h3>
+                    <p class="upload-hint">or click to browse your files</p>
+                </div>
+                
+                <button id="analyzeBtn" class="analyze-btn" disabled>
+                    Analyze Image
+                </button>
             </div>
             
-            <div class="loading-container" id="loading-container">
+            <div class="loading-container" id="loadingContainer">
                 <div class="loading-spinner"></div>
-                <p id="progress-text">Processing your document...</p>
+                <h3>Processing your image...</h3>
+                <p>This might take a moment depending on the image size and complexity.</p>
+                
                 <div class="loading-progress">
-                    <div class="progress-bar"></div>
+                    <div class="progress-bar" id="progressBar"></div>
                 </div>
                 
-                <!-- New upload steps component -->
-                <div class="upload-steps" id="upload-steps">
-                    <div class="upload-step" data-step="1">1</div>
-                    <div class="upload-step" data-step="2">2</div>
-                    <div class="upload-step" data-step="3">3</div>
-                    <div class="upload-step" data-step="4">4</div>
-                    <div class="upload-step" data-step="5">5</div>
-                    <div class="upload-steps-progress" id="steps-progress"></div>
+                <div class="upload-steps">
+                    <div class="upload-step" id="step1">1</div>
+                    <div class="upload-step" id="step2">2</div>
+                    <div class="upload-step" id="step3">3</div>
+                    <div class="upload-step" id="step4">4</div>
+                    <div class="upload-step" id="step5">5</div>
+                    <div class="upload-steps-progress" id="stepsProgress"></div>
                 </div>
                 
-                <p class="upload-hint">This may take a few moments depending on file size</p>
-                <p class="upload-hint">VisualStruct HD handles images up to 30MB</p>
+                <p id="processingStage">Initializing...</p>
             </div>
             
             <div id="results-container">
-                <!-- Results will be displayed here after processing -->
+                <!-- Results will be populated here -->
             </div>
             
             <footer class="footer">
-                <p>VisualStruct HD &copy; 2025 - Advanced document structure analysis</p>
+                <p>VisualStruct HD &copy; 2025 | Advanced image and document analysis</p>
             </footer>
         </div>
         
         <script>
-            document.addEventListener('DOMContentLoaded', function() {
-                const dropZone = document.getElementById('drop-zone');
-                const fileInput = document.getElementById('file-input');
-                const analyzeBtn = document.getElementById('analyze-btn');
-                const uploadForm = document.getElementById('upload-form');
-                const loadingContainer = document.getElementById('loading-container');
-                const selectedFile = document.getElementById('selected-file');
-                const filenameDisplay = document.getElementById('filename-display');
-                const errorMessage = document.getElementById('error-message');
-                const resultsContainer = document.getElementById('results-container');
+            // DOM Elements
+            const fileInput = document.getElementById('fileInput');
+            const uploadZone = document.getElementById('uploadZone');
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const selectedFile = document.getElementById('selectedFile');
+            const fileName = document.getElementById('fileName');
+            const loadingContainer = document.getElementById('loadingContainer');
+            const resultsContainer = document.getElementById('results-container');
+            const progressBar = document.getElementById('progressBar');
+            const processingStage = document.getElementById('processingStage');
+            const stepsProgress = document.getElementById('stepsProgress');
+            const step1 = document.getElementById('step1');
+            const step2 = document.getElementById('step2');
+            const step3 = document.getElementById('step3');
+            const step4 = document.getElementById('step4');
+            const step5 = document.getElementById('step5');
+            const errorAlert = document.getElementById('errorAlert');
+            const errorMessage = document.getElementById('errorMessage');
+            
+            // Currently selected file
+            let currentFile = null;
+            
+            // Event Listeners
+            fileInput.addEventListener('change', handleFileSelect);
+            uploadZone.addEventListener('dragover', handleDragOver);
+            uploadZone.addEventListener('dragleave', handleDragLeave);
+            uploadZone.addEventListener('drop', handleDrop);
+            analyzeBtn.addEventListener('click', uploadAndAnalyze);
+            
+            // Handle file selection
+            function handleFileSelect(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    validateAndSetFile(file);
+                }
+            }
+            
+            // Handle drag over
+            function handleDragOver(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                uploadZone.classList.add('dragover');
+            }
+            
+            // Handle drag leave
+            function handleDragLeave(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                uploadZone.classList.remove('dragover');
+            }
+            
+            // Handle drop
+            function handleDrop(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                uploadZone.classList.remove('dragover');
                 
-                // Handle drag and drop events
-                ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-                    dropZone.addEventListener(eventName, preventDefaults, false);
-                });
+                if (e.dataTransfer.files.length) {
+                    const file = e.dataTransfer.files[0];
+                    validateAndSetFile(file);
+                }
+            }
+            
+            // Validate and set the file
+            function validateAndSetFile(file) {
+                // Hide previous errors
+                hideError();
                 
-                function preventDefaults(e) {
-                    e.preventDefault();
-                    e.stopPropagation();
+                // Check file type
+                if (!file.type.startsWith('image/')) {
+                    showError('Please select an image file.');
+                    return;
                 }
                 
-                ['dragenter', 'dragover'].forEach(eventName => {
-                    dropZone.addEventListener(eventName, highlight, false);
-                });
-                
-                ['dragleave', 'drop'].forEach(eventName => {
-                    dropZone.addEventListener(eventName, unhighlight, false);
-                });
-                
-                function highlight() {
-                    dropZone.classList.add('dragover');
+                // Check file size (max 30MB)
+                const maxSize = 30 * 1024 * 1024; // 30MB in bytes
+                if (file.size > maxSize) {
+                    showError(`File size exceeds the maximum limit of 30MB. Your file is ${(file.size / (1024 * 1024)).toFixed(2)}MB.`);
+                    return;
                 }
                 
-                function unhighlight() {
-                    dropZone.classList.remove('dragover');
+                // Set current file and update UI
+                currentFile = file;
+                fileName.textContent = file.name;
+                selectedFile.style.display = 'block';
+                analyzeBtn.disabled = false;
+            }
+            
+            // Show error message
+            function showError(message) {
+                errorMessage.textContent = message;
+                errorAlert.style.display = 'block';
+                currentFile = null;
+                selectedFile.style.display = 'none';
+                analyzeBtn.disabled = true;
+            }
+            
+            // Hide error message
+            function hideError() {
+                errorAlert.style.display = 'none';
+            }
+            
+            // Upload and analyze function
+            function uploadAndAnalyze() {
+                if (!currentFile) {
+                    showError('Please select a file first.');
+                    return;
                 }
                 
-                // Handle file drop
-                dropZone.addEventListener('drop', handleDrop, false);
+                // Set up UI for processing
+                analyzeBtn.disabled = true;
+                uploadZone.style.display = 'none';
+                selectedFile.style.display = 'none';
+                loadingContainer.style.display = 'block';
+                progressBar.style.width = '0%';
+                stepsProgress.style.width = '0%';
                 
-                function handleDrop(e) {
-                    const dt = e.dataTransfer;
-                    const files = dt.files;
-                    
-                    if (files.length > 0) {
-                        handleFiles(files[0]);
+                // Reset steps
+                [step1, step2, step3, step4, step5].forEach(step => {
+                    step.classList.remove('active', 'completed');
+                });
+                step1.classList.add('active');
+                
+                // Create FormData and append file
+                const formData = new FormData();
+                formData.append('file', currentFile);
+                
+                // Set up processing stages
+                const stages = [
+                    'Uploading image...',
+                    'Processing image data...',
+                    'Extracting text using OCR...',
+                    'Detecting objects in image...',
+                    'Generating structured analysis...'
+                ];
+                
+                // XHR for upload with progress tracking
+                const xhr = new XMLHttpRequest();
+                xhr.open('POST', '/upload/', true);
+                
+                xhr.upload.onprogress = function(e) {
+                    if (e.lengthComputable) {
+                        const percent = (e.loaded / e.total) * 100;
+                        progressBar.style.width = percent + '%';
+                        
+                        if (percent >= 95) {
+                            updateStage(1); // Move to processing stage
+                        }
+                    }
+                };
+                
+                xhr.onreadystatechange = function() {
+                    if (xhr.readyState === 4) {
+                        if (xhr.status === 200) {
+                            // Success - handle response
+                            try {
+                                const response = JSON.parse(xhr.responseText);
+                                displayResults(response);
+                                completeAllStages();
+                            } catch (error) {
+                                handleError('Failed to parse response. The server returned an invalid response.');
+                            }
+                        } else {
+                            // Error handling
+                            try {
+                                const errorResponse = JSON.parse(xhr.responseText);
+                                handleError(errorResponse.error || errorResponse.detail || 'Processing failed. Please try again.');
+                            } catch (error) {
+                                handleError('Processing failed with status: ' + xhr.status);
+                            }
+                        }
+                    }
+                };
+                
+                // Simulate multi-stage processing (would be handled server-side in reality)
+                let currentStage = 0;
+                function updateStage(stage) {
+                    if (stage > currentStage) {
+                        currentStage = stage;
+                        processingStage.textContent = stages[currentStage];
+                        
+                        // Update progress steps
+                        const progressPercent = (currentStage / (stages.length - 1)) * 100;
+                        stepsProgress.style.width = progressPercent + '%';
+                        
+                        // Mark previous steps as completed and set current step as active
+                        for (let i = 1; i <= 5; i++) {
+                            const stepElement = document.getElementById(`step${i}`);
+                            if (i - 1 < currentStage) {
+                                stepElement.classList.remove('active');
+                                stepElement.classList.add('completed');
+                            } else if (i - 1 === currentStage) {
+                                stepElement.classList.add('active');
+                                stepElement.classList.remove('completed');
+                            } else {
+                                stepElement.classList.remove('active', 'completed');
+                            }
+                        }
                     }
                 }
                 
-                // Handle file input change
-                fileInput.addEventListener('change', function() {
-                    if (this.files.length > 0) {
-                        handleFiles(this.files[0]);
+                // Complete all processing stages for successful completion
+                function completeAllStages() {
+                    for (let stage = 1; stage < stages.length; stage++) {
+                        setTimeout(() => updateStage(stage), stage * 500);
                     }
-                });
-                
-                function handleFiles(file) {
-                    // Validate file type
-                    if (!file.type.match('image.*')) {
-                        showError('Please select an image file (JPEG, PNG, etc.)');
-                        return;
-                    }
-                    
-                    // Validate file size (30MB max)
-                    const maxSize = 30 * 1024 * 1024; // 30MB in bytes
-                    if (file.size > maxSize) {
-                        showError('File size exceeds the 30MB limit. Please select a smaller file.');
-                        return;
-                    }
-                    
-                    // Update UI to show selected file
-                    filenameDisplay.textContent = file.name;
-                    selectedFile.style.display = 'block';
-                    analyzeBtn.disabled = false;
-                    
-                    // Hide any previous errors
-                    errorMessage.style.display = 'none';
                 }
                 
-                function showError(message) {
-                    errorMessage.textContent = message;
-                    errorMessage.style.display = 'block';
+                // Error handling function
+                function handleError(message) {
+                    loadingContainer.style.display = 'none';
+                    uploadZone.style.display = 'block';
+                    showError(message);
+                }
+                
+                // Function to display results
+                function displayResults(data) {
+                    // Hide loading, show results
+                    setTimeout(() => {
+                        loadingContainer.style.display = 'none';
+                        resultsContainer.style.display = 'block';
+                        
+                        // Clear previous results
+                        resultsContainer.innerHTML = '';
+                        
+                        // Create structured output
+                        const imageType = data.metadata.image_type;
+                        
+                        // Header
+                        const header = document.createElement('h2');
+                        header.textContent = `Analysis Results: ${capitalize(imageType)}`;
+                        
+                        // Metadata section
+                        const metadataDiv = document.createElement('div');
+                        metadataDiv.classList.add('result-section');
+                        metadataDiv.innerHTML = `
+                            <h3>Image Information</h3>
+                            <ul>
+                                <li><strong>Type:</strong> ${capitalize(imageType)}</li>
+                                <li><strong>Dimensions:</strong> ${data.metadata.width} × ${data.metadata.height}</li>
+                                <li><strong>File size:</strong> ${(data.metadata.size / (1024 * 1024)).toFixed(2)} MB</li>
+                            </ul>
+                        `;
+                        
+                        // Summary
+                        const summaryDiv = document.createElement('div');
+                        summaryDiv.classList.add('result-section');
+                        summaryDiv.innerHTML = `
+                            <h3>Summary</h3>
+                            <p>${data.summary.description}</p>
+                        `;
+                        
+                        // Append main sections
+                        resultsContainer.appendChild(header);
+                        resultsContainer.appendChild(metadataDiv);
+                        resultsContainer.appendChild(summaryDiv);
+                        
+                        // Text content if available
+                        if (data.text && data.text.content) {
+                            const textDiv = document.createElement('div');
+                            textDiv.classList.add('result-section');
+                            textDiv.innerHTML = `
+                                <h3>Extracted Text</h3>
+                                <div class="text-content">${formatTextContent(data.text.content)}</div>
+                            `;
+                            resultsContainer.appendChild(textDiv);
+                        }
+                        
+                        // Objects detected
+                        if (data.objects && data.objects.items && data.objects.items.length > 0) {
+                            const objectsDiv = document.createElement('div');
+                            objectsDiv.classList.add('result-section');
+                            objectsDiv.innerHTML = `<h3>Detected Objects</h3>`;
+                            
+                            const objectsList = document.createElement('ul');
+                            data.objects.items.forEach(item => {
+                                const li = document.createElement('li');
+                                li.innerHTML = `<strong>${capitalize(item.label)}</strong> (${(item.confidence * 100).toFixed(1)}% confidence)`;
+                                objectsList.appendChild(li);
+                            });
+                            
+                            objectsDiv.appendChild(objectsList);
+                            resultsContainer.appendChild(objectsDiv);
+                        }
+                        
+                        // Add a restart button
+                        const restartDiv = document.createElement('div');
+                        restartDiv.classList.add('restart-section');
+                        const restartBtn = document.createElement('button');
+                        restartBtn.textContent = 'Analyze Another Image';
+                        restartBtn.classList.add('analyze-btn');
+                        restartBtn.onclick = function() {
+                            resetUI();
+                        };
+                        restartDiv.appendChild(restartBtn);
+                        resultsContainer.appendChild(restartDiv);
+                        
+                        // Scroll to results
+                        resultsContainer.scrollIntoView({ behavior: 'smooth' });
+                    }, 2500); // Delay to show all steps completing
+                }
+                
+                // Helper to capitalize first letter
+                function capitalize(s) {
+                    if (typeof s !== 'string') return '';
+                    return s.charAt(0).toUpperCase() + s.slice(1);
+                }
+                
+                // Format text content for display
+                function formatTextContent(text) {
+                    if (!text) return '<p><em>No text detected</em></p>';
+                    return text.split('\n').map(line => `<p>${line}</p>`).join('');
+                }
+                
+                // Reset UI to initial state
+                function resetUI() {
+                    resultsContainer.style.display = 'none';
+                    uploadZone.style.display = 'block';
+                    fileInput.value = '';
+                    currentFile = null;
                     analyzeBtn.disabled = true;
                     selectedFile.style.display = 'none';
                 }
                 
-                // Handle form submission
-                uploadForm.addEventListener('submit', function(e) {
-                    e.preventDefault();
-                    
-                    if (fileInput.files.length === 0) {
-                        showError('Please select a file first');
-                        return;
-                    }
-                    
-                    // Show loading screen
-                    uploadForm.style.display = 'none';
-                    loadingContainer.style.display = 'block';
-                    
-                    // Submit the form
-                    const formData = new FormData(this);
-                    const file = fileInput.files[0];
-                    
-                    // Set up progress tracking elements
-                    const progressBar = document.querySelector('.progress-bar');
-                    const progressText = document.getElementById('progress-text');
-                    
-                    // Show initial loading state
-                    progressBar.style.width = '5%';
-                    progressText.textContent = 'Starting upload... (5%)';
-                    
-                    // Add custom handling for XHR to track upload progress directly
-                    let xhr = new XMLHttpRequest();
-                    let uploadComplete = false;
-                    
-                    // Set up direct upload progress tracking
-                    xhr.upload.onprogress = function(e) {
-                        if (e.lengthComputable) {
-                            // Calculate actual upload progress percentage (0-40%)
-                            const actualPercent = Math.round((e.loaded / e.total) * 40);
-                            
-                            // Update the progress bar with real progress data
-                            progressBar.style.width = `${actualPercent}%`;
-                            progressText.textContent = `Uploading file... (${actualPercent}%)`;
-                            
-                            // Update upload steps
-                            const stepNumber = Math.ceil((actualPercent / 100) * 5);
-                            uploadSteps.forEach((step, index) => {
-                                step.classList.remove('active', 'completed');
-                                if (index + 1 < stepNumber) {
-                                    step.classList.add('completed');
-                                } else if (index + 1 === stepNumber) {
-                                    step.classList.add('active');
-                                }
-                            });
-                            
-                            // Update progress line
-                            const progressWidth = ((stepNumber - 1) / 4 * 100) + 
-                                ((actualPercent % 20) / 20) * (100 / 4);
-                            stepsProgress.style.width = `${Math.min(progressWidth, 100)}%`;
-                        }
-                    };
-                    
-                    // Calculate simulated progress based on file size
-                    // For larger files, we'll take more time for each step
-                    const fileSizeMB = file.size / (1024 * 1024);
-                    
-                    // Adjust steps and timing based on file size
-                    let totalSteps, stepDuration;
-                    
-                    if (fileSizeMB > 20) {
-                        // Very large files (20MB+)
-                        totalSteps = 12;
-                        stepDuration = 2500;
-                    } else if (fileSizeMB > 10) {
-                        // Large files (10-20MB)
-                        totalSteps = 10;
-                        stepDuration = 2000;
-                    } else if (fileSizeMB > 5) {
-                        // Medium files (5-10MB)
-                        totalSteps = 8;
-                        stepDuration = 1500;
-                    } else {
-                        // Small files (<5MB)
-                        totalSteps = 6;
-                        stepDuration = 1000;
-                    }
-                    
-                    // Detailed progress steps with percentages
-                    const simulatedProgressSteps = [
-                        { percent: 10, message: 'Starting upload... (10%)' },
-                        { percent: 20, message: 'Uploading file... (20%)' },
-                        { percent: 30, message: 'File transfer in progress... (30%)' },
-                        { percent: 40, message: 'File received. Checking format... (40%)' },
-                        { percent: 50, message: 'Validating image data... (50%)' },
-                        { percent: 60, message: 'Processing image... (60%)' },
-                        { percent: 70, message: 'Applying EXIF corrections... (70%)' },
-                        { percent: 75, message: 'Analyzing document structure... (75%)' },
-                        { percent: 80, message: 'Detecting document type... (80%)' },
-                        { percent: 85, message: 'Identifying objects in image... (85%)' },
-                        { percent: 90, message: 'Extracting text content... (90%)' },
-                        { percent: 95, message: 'Finalizing analysis results... (95%)' },
-                        { percent: 98, message: 'Almost done... (98%)' }
-                    ];
-                    
-                    // Get step elements
-                    const uploadSteps = document.querySelectorAll('.upload-step');
-                    const stepsProgress = document.getElementById('steps-progress');
-                    
-                    // Define step meanings
-                    const stepMeanings = [
-                        "Upload", 
-                        "Validate", 
-                        "Process", 
-                        "Analyze", 
-                        "Results"
-                    ];
-                    
-                    // Add tooltips to steps
-                    uploadSteps.forEach((step, index) => {
-                        step.setAttribute('title', stepMeanings[index]);
-                    });
-                    
-                    // Function to update progress
-                    let currentStep = 0;
-                    let progressInterval;
-                    
-                    const updateProgress = () => {
-                        if (currentStep < totalSteps) {
-                            const stepInfo = simulatedProgressSteps[currentStep];
-                            
-                            // Update progress bar
-                            progressBar.style.width = `${stepInfo.percent}%`;
-                            progressText.textContent = stepInfo.message;
-                            
-                            // Calculate which step we're on (1-5)
-                            const stepNumber = Math.min(5, Math.ceil((stepInfo.percent / 100) * 5));
-                            
-                            // Update step indicators
-                            uploadSteps.forEach((step, index) => {
-                                // Clear all classes first
-                                step.classList.remove('active', 'completed');
-                                
-                                // Add appropriate class
-                                if (index + 1 < stepNumber) {
-                                    step.classList.add('completed');
-                                } else if (index + 1 === stepNumber) {
-                                    step.classList.add('active');
-                                }
-                            });
-                            
-                            // Update progress line width
-                            const progressWidth = ((stepNumber - 1) / 4 * 100) + 
-                                                ((stepInfo.percent % 20) / 20) * (100 / 4);
-                            stepsProgress.style.width = `${progressWidth}%`;
-                            
-                            currentStep++;
-                        } else {
-                            clearInterval(progressInterval);
-                        }
-                    };
-                    
-                    // Start the progress simulation
-                    progressInterval = setInterval(updateProgress, stepDuration);
-                    
-                    // Create a promise for the XHR
-                    const uploadPromise = new Promise((resolve, reject) => {
-                        // Set up the XHR request for better upload tracking
-                        xhr.open('POST', '/upload/', true);
-                        
-                        // Handle XHR error
-                        xhr.onerror = function() {
-                            clearInterval(progressInterval);
-                            
-                            // Reject the promise with a network error
-                            reject(new Error('Network error occurred. Please check your connection and try again.'));
-                        };
-                        
-                        // Handle XHR abort
-                        xhr.onabort = function() {
-                            clearInterval(progressInterval);
-                            reject(new Error('Upload was aborted.'));
-                        };
-                        
-                        // Handle XHR timeout
-                        xhr.ontimeout = function() {
-                            clearInterval(progressInterval);
-                            reject(new Error('Upload timed out. Please try again with a smaller file or check your connection.'));
-                        };
-                        // Handle XHR load
-                        xhr.onload = function() {
-                            clearInterval(progressInterval);
-                            
-                            if (xhr.status >= 200 && xhr.status < 300) {
-                                try {
-                                    const data = JSON.parse(xhr.responseText);
-                                    resolve(data);
-                                } catch (e) {
-                                    reject(new Error('Invalid response from server'));
-                                }
-                            } else {
-                                try {
-                                    const errorData = JSON.parse(xhr.responseText);
-                                    reject(new Error(errorData.error || 'Server error occurred'));
-                                } catch (e) {
-                                    reject(new Error(`HTTP error ${xhr.status}`));
-                                }
-                            }
-                        };
-                        
-                        // Send the XHR with formData
-                        xhr.send(formData);
-                    });
-                    
-                    // Continue with processing the response as before
-                    uploadPromise
-                    .then(data => {
-                        // Handle successful response
-                        uploadComplete = true;
-                        
-                        // Clear the progress interval
-                        clearInterval(progressInterval);
-                        
-                        // Show 100% when done
-                        progressBar.style.width = '100%';
-                        progressText.textContent = 'Complete! (100%)';
-                        
-                        // Mark all steps as completed
-                        uploadSteps.forEach(step => {
-                            step.classList.remove('active');
-                            step.classList.add('completed');
-                            
-                            // Add a success animation
-                            step.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/></svg>';
-                        });
-                        
-                        // Complete the progress line
-                        stepsProgress.style.width = '100%';
-                        
-                        // Short delay before showing results
-                        setTimeout(() => {
-                            // Hide loading screen
-                            loadingContainer.style.display = 'none';
-                            
-                            // Display results
-                            displayResults(data);
-                        }, 1000);
-                    })
-                    .catch(error => {
-                        // Show error state on the progress bar
-                        progressBar.style.width = '100%';
-                        progressBar.style.background = 'linear-gradient(90deg, #ff3d3d, #ff9b9b)';
-                        progressText.textContent = 'Error: ' + (error.message || 'Failed to process file');
-                        
-                        // Mark some steps as error
-                        let errorStep = Math.ceil(Math.random() * 2) + 2; // Random step between 3-4
-                        
-                        uploadSteps.forEach((step, index) => {
-                            if (index < 2) {
-                                // First two steps completed successfully
-                                step.classList.remove('active');
-                                step.classList.add('completed');
-                                step.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/></svg>';
-                            } else if (index === errorStep) {
-                                // This is the error step
-                                step.classList.remove('active', 'completed');
-                                step.style.backgroundColor = '#ff3d3d';
-                                step.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z"/></svg>';
-                            }
-                        });
-                        
-                        // Update progress line to the error step
-                        stepsProgress.style.width = `${(errorStep / 4) * 100}%`;
-                        stepsProgress.style.backgroundColor = '#ff3d3d';
-                        
-                        // Delay before showing form again
-                        setTimeout(() => {
-                            // Hide loading screen
-                            loadingContainer.style.display = 'none';
-                            
-                            // Show form again with error
-                            uploadForm.style.display = 'block';
-                            showError(error.message || 'Failed to process file');
-                        }, 2000);
-                    });
-                });
-                
-                function displayResults(data) {
-                    // Create a better structured display
-                    resultsContainer.style.display = 'block';
-                    
-                    // Start with base HTML structure
-                    let html = `
-                        <h3 class="mb-4">Analysis Results</h3>
-                        <div class="result-card mb-4">
-                            <h4>Document Type</h4>
-                            <p class="result-value">${data.document_type || data.metadata?.image_type || 'Unknown'}</p>
-                        </div>
-                    `;
-                    
-                    // Add image metadata section
-                    if (data.metadata) {
-                        html += `
-                            <div class="result-card mb-4">
-                                <h4>Image Information</h4>
-                                <div class="result-info-grid">
-                                    <div class="result-info-item">
-                                        <span class="info-label">Filename:</span>
-                                        <span class="info-value">${data.metadata.filename || 'Unknown'}</span>
-                                    </div>
-                                    <div class="result-info-item">
-                                        <span class="info-label">Dimensions:</span>
-                                        <span class="info-value">${data.metadata.width || 0} × ${data.metadata.height || 0} px</span>
-                                    </div>
-                                    <div class="result-info-item">
-                                        <span class="info-label">File Size:</span>
-                                        <span class="info-value">${(data.metadata.size / (1024 * 1024)).toFixed(2)} MB</span>
-                                    </div>
-                                    <div class="result-info-item">
-                                        <span class="info-label">Processed Size:</span>
-                                        <span class="info-value">${(data.metadata.processed_size / (1024 * 1024)).toFixed(2)} MB</span>
-                                    </div>
-                                </div>
-                            </div>
-                        `;
-                    }
-                    
-                    // Add text content if available
-                    if (data.text && data.text.content) {
-                        html += `
-                            <div class="result-card mb-4">
-                                <h4>Extracted Text</h4>
-                                <div class="text-content-box">
-                                    <p>${data.text.content}</p>
-                                </div>
-                            </div>
-                        `;
-                    }
-                    
-                    // Add detected objects if available
-                    if (data.objects && data.objects.items && data.objects.items.length > 0) {
-                        html += `
-                            <div class="result-card mb-4">
-                                <h4>Detected Objects</h4>
-                                <div class="objects-list">
-                        `;
-                        
-                        data.objects.items.forEach(obj => {
-                            html += `
-                                <div class="object-item">
-                                    <div class="object-label">${obj.label || 'Unknown'}</div>
-                                    <div class="object-confidence">${(obj.confidence * 100).toFixed(1)}%</div>
-                                </div>
-                            `;
-                        });
-                        
-                        html += `
-                                </div>
-                            </div>
-                        `;
-                    }
-                    
-                    // Add scene description if available
-                    if (data.summary && data.summary.description) {
-                        html += `
-                            <div class="result-card mb-4">
-                                <h4>Scene Description</h4>
-                                <p class="scene-description">${data.summary.description}</p>
-                            </div>
-                        `;
-                    }
-                    
-                    // Add raw data option
-                    html += `
-                        <details class="raw-data-toggle mb-4">
-                            <summary>View Raw JSON Data</summary>
-                            <pre class="raw-json">${JSON.stringify(data, null, 2)}</pre>
-                        </details>
-                    `;
-                    
-                    // Add button to analyze another document
-                    html += `
-                        <button class="analyze-btn" id="analyze-another-btn">
-                            Analyze Another Document
-                        </button>
-                    `;
-                    
-                    // Set the HTML content
-                    resultsContainer.innerHTML = html;
-                    
-                    // Add styles for the results display
-                    const style = document.createElement('style');
-                    style.textContent = `
-                        .result-card {
-                            background-color: rgba(255,255,255,0.05);
-                            border-radius: 10px;
-                            padding: 1.25rem;
-                            margin-bottom: 1.5rem;
-                        }
-                        
-                        .result-card h4 {
-                            margin-top: 0;
-                            margin-bottom: 1rem;
-                            color: var(--primary-color);
-                            font-size: 1.1rem;
-                        }
-                        
-                        .result-value {
-                            font-size: 1.2rem;
-                            font-weight: 600;
-                        }
-                        
-                        .result-info-grid {
-                            display: grid;
-                            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-                            gap: 0.75rem;
-                        }
-                        
-                        .result-info-item {
-                            display: flex;
-                            flex-direction: column;
-                        }
-                        
-                        .info-label {
-                            font-size: 0.85rem;
-                            opacity: 0.7;
-                            margin-bottom: 0.2rem;
-                        }
-                        
-                        .info-value {
-                            font-weight: 500;
-                        }
-                        
-                        .text-content-box {
-                            max-height: 200px;
-                            overflow-y: auto;
-                            background-color: rgba(0,0,0,0.2);
-                            padding: 1rem;
-                            border-radius: 6px;
-                            white-space: pre-wrap;
-                            font-family: 'Courier New', monospace;
-                        }
-                        
-                        .objects-list {
-                            display: flex;
-                            flex-wrap: wrap;
-                            gap: 0.5rem;
-                        }
-                        
-                        .object-item {
-                            background: rgba(58, 134, 255, 0.1);
-                            padding: 0.4rem 0.8rem;
-                            border-radius: 30px;
-                            display: flex;
-                            align-items: center;
-                            font-size: 0.9rem;
-                        }
-                        
-                        .object-label {
-                            margin-right: 0.5rem;
-                        }
-                        
-                        .object-confidence {
-                            opacity: 0.7;
-                            font-size: 0.8rem;
-                        }
-                        
-                        .scene-description {
-                            font-style: italic;
-                            line-height: 1.5;
-                        }
-                        
-                        .raw-data-toggle {
-                            margin-top: 2rem;
-                            cursor: pointer;
-                        }
-                        
-                        .raw-data-toggle summary {
-                            color: var(--secondary-color);
-                            font-weight: 500;
-                            padding: 0.5rem 0;
-                        }
-                        
-                        .raw-json {
-                            background-color: rgba(0,0,0,0.3);
-                            padding: 1rem;
-                            border-radius: 6px;
-                            overflow-x: auto;
-                            font-size: 0.85rem;
-                            margin-top: 0.5rem;
-                        }
-                        
-                        .mb-4 {
-                            margin-bottom: 1.5rem;
-                        }
-                    `;
-                    document.head.appendChild(style);
-                    
-                    // Add event listener to the "Analyze Another Document" button
-                    document.getElementById('analyze-another-btn').addEventListener('click', function() {
-                        // Reset form
-                        uploadForm.reset();
-                        uploadForm.style.display = 'block';
-                        analyzeBtn.disabled = true;
-                        selectedFile.style.display = 'none';
-                        resultsContainer.style.display = 'none';
-                    });
-                }
-            });
+                // Start upload
+                xhr.send(formData);
+            }
         </script>
     </body>
     </html>
     '''
 
-@app.route('/upload/', methods=['POST'])
+# Define constants for file handling
+MAX_RESOLUTION = (2048, 2048)
+MAX_SIZE_MB = 30
+
+@app.route('/upload/', methods=['POST']) 
 def handle_upload():
     """Handle file upload and processing for image analysis"""
     temp_path = None
     try:
+        logger.info("Starting file upload processing in main.py")
+        
         # Basic request validation
         if 'file' not in request.files:
+            logger.warning("No file part in request")
             return jsonify({"error": "No file part"}), 400
             
         file = request.files['file']
         
         if file.filename == '':
+            logger.warning("Empty filename submitted")
             return jsonify({"error": "No file selected"}), 400
             
         # File type validation
         file_type = file.content_type
         if not file_type.startswith('image/'):
+            logger.warning(f"Invalid file type: {file_type}")
             return jsonify({"error": "Please upload an image file"}), 400
         
-        try:
-            # Save to temporary file to avoid memory issues with streaming
-            import uuid
-            import time
-            
-            # Generate a unique filename to avoid collisions
-            unique_id = str(uuid.uuid4())
-            timestamp = int(time.time())
-            file_ext = os.path.splitext(secure_filename(file.filename))[1]
-            secure_name = f"upload_{timestamp}_{unique_id}{file_ext}"
-            
-            temp_path = os.path.join('/tmp', secure_name)
-            
-            # Save the file in chunks to avoid memory issues
-            chunk_size = 4096  # 4KB chunks
-            with open(temp_path, 'wb') as f:
-                chunk = file.stream.read(chunk_size)
-                while chunk:
-                    f.write(chunk)
-                    chunk = file.stream.read(chunk_size)
+        # Create a safe temporary file using tempfile
+        with tempfile.NamedTemporaryFile(delete=False, suffix='.jpg') as tmp_file:
+            temp_path = tmp_file.name
+            file.save(temp_path)
             
             # Size validation
             file_size = os.path.getsize(temp_path)
@@ -1148,50 +888,50 @@ def handle_upload():
             
             # Image processing
             try:
-                from PIL import UnidentifiedImageError
-                
-                # Open and preprocess image - with additional error handling
+                # Open and preprocess image with error handling
                 try:
                     image = Image.open(temp_path)
                     if image.mode != 'RGB':
                         image = image.convert("RGB")
-                except UnidentifiedImageError:
+                except Exception as e:
+                    logger.error(f"Image opening error: {str(e)}")
                     return jsonify({
                         "error": "Invalid image format",
                         "detail": "The file could not be identified as a valid image"
                     }), 400
                 
+                # Store original dimensions
                 original_width, original_height = image.size
                 
                 # Auto-rotate based on EXIF data
                 try:
                     image = ImageOps.exif_transpose(image)
                 except Exception as e:
+                    logger.warning(f"EXIF processing error: {str(e)}")
                     # Continue even if EXIF processing fails
-                    print(f"EXIF processing error: {str(e)}")
                 
                 # Resize to max resolution while maintaining aspect ratio
                 image.thumbnail(MAX_RESOLUTION)
                 new_width, new_height = image.size
                 
-                # Core processing with granular error handling
+                # Core processing with error handling
                 try:
                     text_data = extract_text(image)
                 except Exception as e:
-                    print(f"Text extraction error: {str(e)}")
+                    logger.error(f"Text extraction error: {str(e)}")
                     text_data = {"error": str(e), "content": ""}
                 
                 try:
                     object_data = detect_objects(image)
                 except Exception as e:
-                    print(f"Object detection error: {str(e)}")
+                    logger.error(f"Object detection error: {str(e)}")
                     object_data = {"error": str(e), "items": []}
                 
                 # Format results
                 try:
                     structured = format_output(image, text_data, object_data)
                 except Exception as e:
-                    print(f"Result formatting error: {str(e)}")
+                    logger.error(f"Result formatting error: {str(e)}")
                     structured = {
                         "metadata": {"image_type": "unknown"},
                         "summary": {"description": "Processing error occurred"},
@@ -1214,27 +954,14 @@ def handle_upload():
                 return jsonify(structured)
                 
             except Exception as e:
-                import traceback
-                print(f"Image processing error: {str(e)}")
-                print(traceback.format_exc())
+                logger.error(f"Image processing error: {str(e)}")
                 return jsonify({
                     "error": "Image processing failed",
                     "detail": str(e)
                 }), 500
                 
-        except Exception as e:
-            import traceback
-            print(f"File handling error: {str(e)}")
-            print(traceback.format_exc())
-            return jsonify({
-                "error": "File handling failed",
-                "detail": str(e)
-            }), 500
-            
     except Exception as e:
-        import traceback
-        print(f"Upload error: {str(e)}")
-        print(traceback.format_exc())
+        logger.error(f"Upload error: {str(e)}")
         return jsonify({
             "error": "Upload failed",
             "detail": str(e)
@@ -1246,5 +973,4 @@ def handle_upload():
             try:
                 os.remove(temp_path)
             except Exception as e:
-                print(f"Warning: Failed to remove temp file {temp_path}: {str(e)}")
-                pass
+                logger.warning(f"Failed to remove temp file {temp_path}: {str(e)}")
