@@ -17,6 +17,9 @@ logger = logging.getLogger('main')
 # Import API functions for handling image processing
 from api.routes import format_output, extract_text, detect_objects
 
+# Import error logger for structured error logging
+from error_logger import app_logger, log_js_error, log_error
+
 app = Flask(__name__)
 
 @app.route('/')
@@ -876,6 +879,37 @@ def index():
     </body>
     </html>
     '''
+
+# Define routes for error logging
+@app.route('/log/js-error', methods=['POST'])
+def log_javascript_error():
+    """Handle JavaScript error logging from the frontend"""
+    try:
+        error_data = request.json
+        if not error_data:
+            return jsonify({"status": "error", "message": "No error data provided"}), 400
+            
+        message = error_data.get('message', 'Unknown JS error')
+        url = error_data.get('url')
+        line = error_data.get('line')
+        stack = error_data.get('stack')
+        
+        # Log the error
+        log_js_error(message, url, line, stack)
+        
+        return jsonify({"status": "success", "message": "Error logged"}), 200
+    except Exception as e:
+        app_logger.error(f"Failed to log JS error: {str(e)}")
+        return jsonify({"status": "error", "message": "Error processing log"}), 500
+
+@app.route('/logs/errors/recent', methods=['GET'])
+def get_error_logs():
+    """Get recent error logs for debugging"""
+    error_type = request.args.get('type')
+    limit = request.args.get('limit', 10, type=int)
+    
+    errors = get_recent_errors(error_type, limit)
+    return jsonify({"errors": errors})
 
 # Define constants for file handling
 MAX_RESOLUTION = (2048, 2048)
