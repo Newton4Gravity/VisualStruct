@@ -444,7 +444,7 @@
     <nav class="app-navigation">
         <ul class="nav">
             <li class="nav-item">
-                <a class="nav-link active" href="/">
+                <a class="nav-link" href="/">
                     <div class="nav-icon">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-house-fill" viewBox="0 0 16 16">
                             <path d="m8 3.293 6 6V13.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 13.5V9.293l6-6zm5-.793V6l-2-2V2.5a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5z"/>
@@ -455,6 +455,26 @@
                 </a>
             </li>
             <li class="nav-item">
+                <a class="nav-link active" href="/app">
+                    <div class="nav-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-file-earmark-text-fill" viewBox="0 0 16 16">
+                            <path d="M9.293 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4.707L9.293 0zM9.5 3.5v-2l3 3h-2a1 1 0 0 1-1-1zM4.5 9a.5.5 0 0 1 0-1h7a.5.5 0 0 1 0 1h-7zM4 10.5a.5.5 0 0 1 .5-.5h7a.5.5 0 0 1 0 1h-7a.5.5 0 0 1-.5-.5zm.5 2.5a.5.5 0 0 1 0-1h4a.5.5 0 0 1 0 1h-4z"/>
+                        </svg>
+                    </div>
+                    <div class="nav-text">Analyze</div>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="/dashboard">
+                    <div class="nav-icon">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-grid-fill" viewBox="0 0 16 16">
+                            <path d="M1 2.5A1.5 1.5 0 0 1 2.5 1h3A1.5 1.5 0 0 1 7 2.5v3A1.5 1.5 0 0 1 5.5 7h-3A1.5 1.5 0 0 1 1 5.5v-3zm8 0A1.5 1.5 0 0 1 10.5 1h3A1.5 1.5 0 0 1 15 2.5v3A1.5 1.5 0 0 1 13.5 7h-3A1.5 1.5 0 0 1 9 5.5v-3zm-8 8A1.5 1.5 0 0 1 2.5 9h3A1.5 1.5 0 0 1 7 10.5v3A1.5 1.5 0 0 1 5.5 15h-3A1.5 1.5 0 0 1 1 13.5v-3zm8 0A1.5 1.5 0 0 1 10.5 9h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3a1.5 1.5 0 0 1-1.5-1.5v-3z"/>
+                        </svg>
+                    </div>
+                    <div class="nav-text">Dashboard</div>
+                </a>
+            </li>
+            <li class="nav-item">
                 <a class="nav-link" href="/dalle/">
                     <div class="nav-icon">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-palette-fill" viewBox="0 0 16 16">
@@ -462,16 +482,6 @@
                         </svg>
                     </div>
                     <div class="nav-text">Prompts</div>
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link" href="#" id="mobile-upload-button">
-                    <div class="nav-icon">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-cloud-upload-fill" viewBox="0 0 16 16">
-                            <path fill-rule="evenodd" d="M8 0a5.53 5.53 0 0 0-3.594 1.342c-.766.66-1.321 1.52-1.464 2.383C1.266 4.095 0 5.555 0 7.318 0 9.366 1.708 11 3.781 11H7.5V5.707L5.354 7.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 5.707V11h4.188C14.502 11 16 9.57 16 7.773c0-1.636-1.242-2.969-2.834-3.194C12.923 1.999 10.69 0 8 0zm-.5 14.5V11h1v3.5a.5.5 0 0 1-1 0z"/>
-                        </svg>
-                    </div>
-                    <div class="nav-text">Upload</div>
                 </a>
             </li>
             <li class="nav-item">
@@ -971,60 +981,94 @@
             let currentAnalysisData = null;
             let currentAnalysisId = null;
             
-            // Copy button functionality - using a more compatible approach
+            // Copy button functionality - using the modern Clipboard API with fallback
             copyDataBtn.addEventListener('click', function() {
                 if (currentAnalysisData) {
+                    // Default to JSON format
                     const jsonText = JSON.stringify(currentAnalysisData, null, 2);
+                    const originalText = copyDataBtn.innerHTML;
                     
-                    // Create a temporary textarea element to copy from
-                    const textarea = document.createElement('textarea');
-                    textarea.value = jsonText;
-                    textarea.setAttribute('readonly', ''); // Make it readonly to be tamper-proof
-                    textarea.style.position = 'absolute';
-                    textarea.style.left = '-9999px'; // Move outside the screen to make it invisible
-                    document.body.appendChild(textarea);
+                    // Disable button to prevent multiple clicks
+                    copyDataBtn.disabled = true;
                     
-                    // Check if there's any text selected previously
-                    const selected = document.getSelection().rangeCount > 0 ? 
-                        document.getSelection().getRangeAt(0) : false;
-                    
-                    // Select the text field
-                    textarea.select();
-                    textarea.setSelectionRange(0, textarea.value.length); // For mobile devices
-                    
-                    // Execute copy command
-                    let successful = false;
-                    try {
-                        successful = document.execCommand('copy');
-                    } catch(err) {
-                        console.error('Unable to copy: ', err);
+                    // Try to use the modern Clipboard API first (works better on mobile)
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(jsonText)
+                            .then(() => {
+                                // Show success indicator
+                                copyDataBtn.innerHTML = `
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-check" viewBox="0 0 16 16">
+                                        <path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/>
+                                    </svg>
+                                    Copied!
+                                `;
+                                
+                                setTimeout(() => {
+                                    copyDataBtn.innerHTML = originalText;
+                                    copyDataBtn.disabled = false;
+                                }, 2000);
+                            })
+                            .catch(err => {
+                                console.error('Error copying to clipboard: ', err);
+                                // Fall back to the older approach if modern API fails
+                                fallbackCopyToClipboard(jsonText);
+                            });
+                    } else {
+                        // For older browsers, fall back to the execCommand approach
+                        fallbackCopyToClipboard(jsonText);
                     }
                     
-                    // Remove the temporary element
-                    document.body.removeChild(textarea);
-                    
-                    // Restore previous selection if any
-                    if (selected) {
-                        document.getSelection().removeAllRanges();
-                        document.getSelection().addRange(selected);
-                    }
-                    
-                    // Show success or error message
-                    if (successful) {
-                        // Show success indicator
-                        const originalText = copyDataBtn.innerHTML;
-                        copyDataBtn.innerHTML = `
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-check" viewBox="0 0 16 16">
-                                <path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/>
-                            </svg>
-                            Copied!
-                        `;
+                    function fallbackCopyToClipboard(text) {
+                        // Create a temporary textarea element to copy from
+                        const textarea = document.createElement('textarea');
+                        textarea.value = text;
+                        textarea.setAttribute('readonly', ''); // Make it readonly to be tamper-proof
+                        textarea.style.position = 'absolute';
+                        textarea.style.left = '-9999px'; // Move outside the screen to make it invisible
+                        document.body.appendChild(textarea);
+                        
+                        // Check if there's any text selected previously
+                        const selected = document.getSelection().rangeCount > 0 ? 
+                            document.getSelection().getRangeAt(0) : false;
+                        
+                        // Select the text field
+                        textarea.select();
+                        textarea.setSelectionRange(0, textarea.value.length); // For mobile devices
+                        
+                        // Execute copy command
+                        let successful = false;
+                        try {
+                            successful = document.execCommand('copy');
+                        } catch(err) {
+                            console.error('Unable to copy: ', err);
+                        }
+                        
+                        // Remove the temporary element
+                        document.body.removeChild(textarea);
+                        
+                        // Restore previous selection if any
+                        if (selected) {
+                            document.getSelection().removeAllRanges();
+                            document.getSelection().addRange(selected);
+                        }
+                        
+                        // Show success or error message
+                        if (successful) {
+                            // Show success indicator
+                            copyDataBtn.innerHTML = `
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-check" viewBox="0 0 16 16">
+                                    <path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/>
+                                </svg>
+                                Copied!
+                            `;
+                        } else {
+                            copyDataBtn.innerHTML = 'Failed to copy';
+                        }
                         
                         setTimeout(() => {
                             copyDataBtn.innerHTML = originalText;
+                            copyDataBtn.disabled = false;
                         }, 2000);
-                    } else {
-                        alert('Failed to copy data to clipboard');
                     }
                 }
             });
@@ -1115,7 +1159,7 @@
             });
         });
 
-        // DALL-E Prompt Generator Button with compatible clipboard approach
+        // DALL-E Prompt Generator Button with modern clipboard API
         const tryDalleBtn = document.getElementById('try-dalle-btn');
         if (tryDalleBtn) {
             tryDalleBtn.addEventListener('click', function(e) {
@@ -1124,46 +1168,79 @@
                 // Check if we have analysis data
                 if (currentAnalysisData) {
                     const jsonText = JSON.stringify(currentAnalysisData, null, 2);
-                    
-                    // Create a temporary textarea element to copy from
-                    const textarea = document.createElement('textarea');
-                    textarea.value = jsonText;
-                    textarea.setAttribute('readonly', ''); // Make it readonly to be tamper-proof
-                    textarea.style.position = 'absolute';
-                    textarea.style.left = '-9999px'; // Move outside the screen to make it invisible
-                    document.body.appendChild(textarea);
-                    
-                    // Select the text field
-                    textarea.select();
-                    textarea.setSelectionRange(0, textarea.value.length); // For mobile devices
-                    
-                    // Execute copy command
-                    let successful = false;
-                    try {
-                        successful = document.execCommand('copy');
-                    } catch(err) {
-                        console.error('Unable to copy: ', err);
-                    }
-                    
-                    // Remove the temporary element
-                    document.body.removeChild(textarea);
-                    
-                    // Show success or error message
                     const originalText = tryDalleBtn.innerHTML;
-                    if (successful) {
-                        // Show success indicator
-                        tryDalleBtn.innerHTML = `
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-check" viewBox="0 0 16 16">
-                                <path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/>
-                            </svg>
-                            Data Copied! Redirecting...
-                        `;
+                    
+                    // Disable button to prevent double clicks
+                    tryDalleBtn.disabled = true;
+                    
+                    // Try to use the modern Clipboard API first
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(jsonText)
+                            .then(() => {
+                                // Show success indicator
+                                tryDalleBtn.innerHTML = `
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-check" viewBox="0 0 16 16">
+                                        <path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/>
+                                    </svg>
+                                    Data Copied! Redirecting...
+                                `;
+                                
+                                // After a short delay, redirect to DALL-E page
+                                setTimeout(() => {
+                                    window.location.href = '/dalle/';
+                                }, 1000);
+                            })
+                            .catch(err => {
+                                console.error('Error copying to clipboard: ', err);
+                                // If modern clipboard fails, try the fallback method
+                                tryFallbackClipboard();
+                            });
+                    } else {
+                        // For older browsers, use the execCommand approach
+                        tryFallbackClipboard();
                     }
                     
-                    // After a short delay, redirect to DALL-E page regardless of copy success
-                    setTimeout(() => {
-                        window.location.href = '/dalle/';
-                    }, 1000);
+                    function tryFallbackClipboard() {
+                        // Create a temporary textarea element to copy from
+                        const textarea = document.createElement('textarea');
+                        textarea.value = jsonText;
+                        textarea.setAttribute('readonly', ''); // Make it readonly to be tamper-proof
+                        textarea.style.position = 'absolute';
+                        textarea.style.left = '-9999px'; // Move outside the screen to make it invisible
+                        document.body.appendChild(textarea);
+                        
+                        // Select the text field
+                        textarea.select();
+                        textarea.setSelectionRange(0, textarea.value.length); // For mobile devices
+                        
+                        // Execute copy command
+                        let successful = false;
+                        try {
+                            successful = document.execCommand('copy');
+                        } catch(err) {
+                            console.error('Unable to copy: ', err);
+                        }
+                        
+                        // Remove the temporary element
+                        document.body.removeChild(textarea);
+                        
+                        // Show success or error message
+                        if (successful) {
+                            // Show success indicator
+                            tryDalleBtn.innerHTML = `
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-check" viewBox="0 0 16 16">
+                                    <path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/>
+                                </svg>
+                                Data Copied! Redirecting...
+                            `;
+                        }
+                        
+                        // After a short delay, redirect to DALL-E page regardless of copy success
+                        setTimeout(() => {
+                            tryDalleBtn.disabled = false;
+                            window.location.href = '/dalle/';
+                        }, 1000);
+                    }
                 } else {
                     // No data to copy, just redirect
                     window.location.href = '/dalle/';
@@ -1384,15 +1461,20 @@
                 }
             });
             
-            // Hook into the displayResults function to initialize time travel
-            const originalDisplayResults = displayResults;
-            displayResults = function(data, file) {
-                // Call the original function first
-                originalDisplayResults(data, file);
-                
-                // Initialize time travel feature
-                initializeTimeTravel(data);
-            };
+            // Find the displayResults function and enhance it to initialize the time travel feature
+            document.addEventListener('DOMContentLoaded', function() {
+                // Only modify the displayResults function if it exists in the global scope
+                if (typeof window.displayResults === 'function') {
+                    const originalDisplayResults = window.displayResults;
+                    window.displayResults = function(data, file) {
+                        // Call the original function first
+                        originalDisplayResults(data, file);
+                        
+                        // Initialize time travel feature
+                        initializeTimeTravel(data);
+                    };
+                }
+            });
         });
     </script>
     
