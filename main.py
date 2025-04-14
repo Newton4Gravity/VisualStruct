@@ -1,11 +1,19 @@
-from flask import Flask, request, jsonify, render_template_string, Response
+from flask import Flask, request, jsonify, render_template, Response
 import io
 import json
 from PIL import Image, ImageOps
-import asyncio
+import os
+import traceback
+from datetime import datetime
+import tempfile
 
-# Import only what we need
-from api.routes import MAX_RESOLUTION, MAX_SIZE_MB, format_output, extract_text, detect_objects
+# Import the HD processor module
+from core.hd_processor import process_image_hd, MAX_SIZE_MB, MAX_RESOLUTION
+from core.ocr import perform_ocr
+from core.vision import detect_objects
+from core.formatter import format_response
+from core.classifier import classify_image
+from core.screenshot_detector import is_likely_screenshot
 
 app = Flask(__name__)
 
