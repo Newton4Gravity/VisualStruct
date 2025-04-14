@@ -1,0 +1,708 @@
+
+Data
+{
+  "metadata": {
+    "document_type": "portrait",
+    "filename": "IMG_3787.jpeg",
+    "format": null,
+    "height": 2048,
+    "processed_at": "2025-04-14T17:31:22.922537Z",
+    "width": 1536
+  },
+  "summary": {
+    "description": "A portrait of one person.",
+    "is_text_heavy": false,
+    "is_visual_heavy": true,
+    "object_count": 8,
+    "object_types": {
+      "face": 7,
+      "person": 1
+    },
+    "word_count": 0
+  },
+  "text_content": {
+    "detected_text": [
+      {
+        "confidence": 0.52,
+        "position": [
+          [
+            2264,
+            85
+          ],
+          [
+            2280,
+            85
+          ],
+          [
+            2280,
+            92
+          ],
+          [
+            2264,
+            92
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "J"
+      },
+      {
+        "confidence": 0.88,
+        "position": [
+          [
+            1987,
+            118
+          ],
+          [
+            1993,
+            118
+          ],
+          [
+            1993,
+            125
+          ],
+          [
+            1987,
+            125
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "."
+      },
+      {
+        "confidence": 0.48,
+        "position": [
+          [
+            2221,
+            116
+          ],
+          [
+            2223,
+            116
+          ],
+          [
+            2223,
+            121
+          ],
+          [
+            2221,
+            121
+          ]
+        ],
+        "source": "preprocessed",
+        "text": ":"
+      },
+      {
+        "confidence": 0.76,
+        "position": [
+          [
+            1433,
+            156
+          ],
+          [
+            1448,
+            156
+          ],
+          [
+            1448,
+            162
+          ],
+          [
+            1433,
+            162
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "-"
+      },
+      {
+        "confidence": 0.26,
+        "position": [
+          [
+            1892,
+            156
+          ],
+          [
+            1902,
+            156
+          ],
+          [
+            1902,
+            175
+          ],
+          [
+            1892,
+            175
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "g"
+      },
+      {
+        "confidence": 0.36,
+        "position": [
+          [
+            1598,
+            188
+          ],
+          [
+            1604,
+            188
+          ],
+          [
+            1604,
+            195
+          ],
+          [
+            1598,
+            195
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "="
+      },
+      {
+        "confidence": 0.34,
+        "position": [
+          [
+            1938,
+            230
+          ],
+          [
+            1958,
+            230
+          ],
+          [
+            1958,
+            251
+          ],
+          [
+            1938,
+            251
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "4"
+      },
+      {
+        "confidence": 0.24,
+        "position": [
+          [
+            1456,
+            286
+          ],
+          [
+            1460,
+            286
+          ],
+          [
+            1460,
+            296
+          ],
+          [
+            1456,
+            296
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "A"
+      },
+      {
+        "confidence": 0.5,
+        "position": [
+          [
+            1917,
+            302
+          ],
+          [
+            1928,
+            302
+          ],
+          [
+            1928,
+            316
+          ],
+          [
+            1917,
+            316
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "b"
+      },
+      {
+        "confidence": 0.69,
+        "position": [
+          [
+            1926,
+            328
+          ],
+          [
+            1933,
+            328
+          ],
+          [
+            1933,
+            343
+          ],
+          [
+            1926,
+            343
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "#"
+      },
+      {
+        "confidence": 0.72,
+        "position": [
+          [
+            1517,
+            405
+          ],
+          [
+            1520,
+            405
+          ],
+          [
+            1520,
+            411
+          ],
+          [
+            1517,
+            411
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "B"
+      },
+      {
+        "confidence": 0.5,
+        "position": [
+          [
+            1884,
+            395
+          ],
+          [
+            1886,
+            395
+          ],
+          [
+            1886,
+            399
+          ],
+          [
+            1884,
+            399
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "’"
+      },
+      {
+        "confidence": 0.63,
+        "position": [
+          [
+            1909,
+            402
+          ],
+          [
+            1917,
+            402
+          ],
+          [
+            1917,
+            419
+          ],
+          [
+            1909,
+            419
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "5"
+      },
+      {
+        "confidence": 0.5,
+        "position": [
+          [
+            1652,
+            418
+          ],
+          [
+            1676,
+            418
+          ],
+          [
+            1676,
+            429
+          ],
+          [
+            1652,
+            429
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "E"
+      },
+      {
+        "confidence": 0.83,
+        "position": [
+          [
+            1936,
+            430
+          ],
+          [
+            1938,
+            430
+          ],
+          [
+            1938,
+            433
+          ],
+          [
+            1936,
+            433
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "N"
+      },
+      {
+        "confidence": 0.26,
+        "position": [
+          [
+            1656,
+            438
+          ],
+          [
+            1678,
+            438
+          ],
+          [
+            1678,
+            449
+          ],
+          [
+            1656,
+            449
+          ]
+        ],
+        "source": "preprocessed",
+        "text": ";e"
+      },
+      {
+        "confidence": 0.5,
+        "position": [
+          [
+            1638,
+            451
+          ],
+          [
+            1657,
+            451
+          ],
+          [
+            1657,
+            458
+          ],
+          [
+            1638,
+            458
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "wi"
+      },
+      {
+        "confidence": 0.39,
+        "position": [
+          [
+            1910,
+            480
+          ],
+          [
+            1922,
+            480
+          ],
+          [
+            1922,
+            498
+          ],
+          [
+            1910,
+            498
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "(k"
+      },
+      {
+        "confidence": 0.25,
+        "position": [
+          [
+            1547,
+            509
+          ],
+          [
+            1637,
+            509
+          ],
+          [
+            1637,
+            543
+          ],
+          [
+            1547,
+            543
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "_"
+      },
+      {
+        "confidence": 0.33,
+        "position": [
+          [
+            1732,
+            516
+          ],
+          [
+            1741,
+            516
+          ],
+          [
+            1741,
+            528
+          ],
+          [
+            1732,
+            528
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "s"
+      },
+      {
+        "confidence": 0.54,
+        "position": [
+          [
+            1836,
+            498
+          ],
+          [
+            1925,
+            498
+          ],
+          [
+            1925,
+            530
+          ],
+          [
+            1836,
+            530
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "P"
+      },
+      {
+        "confidence": 0.24,
+        "position": [
+          [
+            1638,
+            531
+          ],
+          [
+            1649,
+            531
+          ],
+          [
+            1649,
+            542
+          ],
+          [
+            1638,
+            542
+          ]
+        ],
+        "source": "preprocessed",
+        "text": "*"
+      }
+    ],
+    "is_filtered": true,
+    "text_summary": "J . : - g = 4 A b # B ’ 5 E N ;e wi (k _ s P *"
+  },
+  "visual_content": {
+    "count": 8,
+    "detected_objects": [
+      {
+        "attributes": {
+          "expression": "neutral",
+          "glasses": false,
+          "skin_tone": null
+        },
+        "confidence": 0.85,
+        "id": 0,
+        "label": "face",
+        "position": {
+          "center": [
+            0.8256704980842912,
+            0.2637931034482759
+          ],
+          "height": 0.06494252873563218,
+          "width": 0.08659003831417625,
+          "x": 0.782375478927203,
+          "y": 0.23132183908045978
+        },
+        "type": "face"
+      },
+      {
+        "attributes": {
+          "expression": "neutral",
+          "glasses": false,
+          "skin_tone": null
+        },
+        "confidence": 0.85,
+        "id": 1,
+        "label": "face",
+        "position": {
+          "center": [
+            0.8969348659003832,
+            0.06695402298850575
+          ],
+          "height": 0.067816091954023,
+          "width": 0.09042145593869731,
+          "x": 0.8517241379310345,
+          "y": 0.033045977011494254
+        },
+        "type": "face"
+      },
+      {
+        "attributes": {
+          "expression": "neutral",
+          "glasses": false,
+          "skin_tone": "detected"
+        },
+        "confidence": 0.85,
+        "id": 2,
+        "label": "face",
+        "position": {
+          "center": [
+            0.4515325670498084,
+            0.5084770114942528
+          ],
+          "height": 0.3882183908045977,
+          "width": 0.5176245210727969,
+          "x": 0.19272030651340996,
+          "y": 0.314367816091954
+        },
+        "type": "face"
+      },
+      {
+        "attributes": {
+          "expression": "neutral",
+          "glasses": false,
+          "skin_tone": null
+        },
+        "confidence": 0.85,
+        "id": 3,
+        "label": "face",
+        "position": {
+          "center": [
+            0.7720306513409961,
+            0.35919540229885055
+          ],
+          "height": 0.06666666666666667,
+          "width": 0.08888888888888889,
+          "x": 0.7275862068965517,
+          "y": 0.3258620689655172
+        },
+        "type": "face"
+      },
+      {
+        "attributes": {
+          "expression": "neutral",
+          "glasses": false,
+          "skin_tone": "detected"
+        },
+        "confidence": 0.85,
+        "id": 4,
+        "label": "face",
+        "position": {
+          "center": [
+            0.8047892720306513,
+            0.6239942528735632
+          ],
+          "height": 0.015229885057471264,
+          "width": 0.020306513409961684,
+          "x": 0.7946360153256705,
+          "y": 0.6163793103448276
+        },
+        "type": "face"
+      },
+      {
+        "attributes": {
+          "expression": "neutral",
+          "glasses": false,
+          "skin_tone": null
+        },
+        "confidence": 0.85,
+        "id": 5,
+        "label": "face",
+        "position": {
+          "center": [
+            0.4057471264367816,
+            0.9313218390804597
+          ],
+          "height": 0.015517241379310345,
+          "width": 0.020689655172413793,
+          "x": 0.3954022988505747,
+          "y": 0.9235632183908046
+        },
+        "type": "face"
+      },
+      {
+        "attributes": {
+          "expression": "neutral",
+          "glasses": false,
+          "skin_tone": null
+        },
+        "confidence": 0.85,
+        "id": 6,
+        "label": "face",
+        "position": {
+          "center": [
+            0.40632183908045977,
+            0.9360632183908046
+          ],
+          "height": 0.014080459770114942,
+          "width": 0.018773946360153258,
+          "x": 0.3969348659003831,
+          "y": 0.9290229885057472
+        },
+        "type": "face"
+      },
+      {
+        "confidence": 0.75,
+        "id": 7,
+        "label": "person",
+        "position": {
+          "center": [
+            0.3586206896551724,
+            0.3091954022988506
+          ],
+          "height": 0.017241379310344827,
+          "width": 0.028352490421455937,
+          "x": 0.34444444444444444,
+          "y": 0.3005747126436782
+        },
+        "type": "person"
+      }
+    ],
+    "image_type": "portrait"
+  },
+  "warnings": {
+    "contains_sensitive_info": false
+  }
+}
+
