@@ -85,13 +85,21 @@ def prompt_generator_ui():
     <body>
         <div class="container py-4">
             <header class="pb-3 mb-4 border-bottom">
-                <div class="d-flex align-items-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" fill="currentColor" class="bi bi-palette me-2 text-primary" viewBox="0 0 16 16">
-                        <path d="M8 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm4 3a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM5.5 7a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm.5 6a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/>
-                        <path d="M16 8c0 3.15-1.866 2.585-3.567 2.07C11.42 9.763 10.465 9.473 10 10c-.603.683-.475 1.819-.351 2.92C9.826 14.495 9.996 16 8 16a8 8 0 1 1 8-8zm-8 7c.611 0 .654-.171.655-.176.078-.146.124-.464.07-1.119-.014-.168-.037-.37-.061-.591-.052-.464-.112-1.005-.118-1.462-.01-.707.083-1.61.704-2.314.369-.417.845-.578 1.272-.618.404-.038.812.026 1.16.104.343.077.702.186 1.025.284l.028.008c.346.105.658.199.953.266.653.148.904.083.991.024C14.717 9.38 15 9.161 15 8a7 7 0 1 0-7 7z"/>
-                    </svg>
-                    <h1 class="fs-4 mb-0">VisualStruct HD</h1>
-                    <span class="ms-2 badge bg-secondary">DALLE Prompt Generator</span>
+                <div class="d-flex align-items-center justify-content-between w-100">
+                    <div class="d-flex align-items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" fill="currentColor" class="bi bi-palette me-2 text-primary" viewBox="0 0 16 16">
+                            <path d="M8 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm4 3a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM5.5 7a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm.5 6a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/>
+                            <path d="M16 8c0 3.15-1.866 2.585-3.567 2.07C11.42 9.763 10.465 9.473 10 10c-.603.683-.475 1.819-.351 2.92C9.826 14.495 9.996 16 8 16a8 8 0 1 1 8-8zm-8 7c.611 0 .654-.171.655-.176.078-.146.124-.464.07-1.119-.014-.168-.037-.37-.061-.591-.052-.464-.112-1.005-.118-1.462-.01-.707.083-1.61.704-2.314.369-.417.845-.578 1.272-.618.404-.038.812.026 1.16.104.343.077.702.186 1.025.284l.028.008c.346.105.658.199.953.266.653.148.904.083.991.024C14.717 9.38 15 9.161 15 8a7 7 0 1 0-7 7z"/>
+                        </svg>
+                        <h1 class="fs-4 mb-0">VisualStruct HD</h1>
+                        <span class="ms-2 badge bg-secondary">DALLE Prompt Generator</span>
+                    </div>
+                    <a href="/" class="btn btn-outline-secondary">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-arrow-left me-1" viewBox="0 0 16 16">
+                            <path fill-rule="evenodd" d="M15 8a.5.5 0 0 0-.5-.5H2.707l3.147-3.146a.5.5 0 1 0-.708-.708l-4 4a.5.5 0 0 0 0 .708l4 4a.5.5 0 0 0 .708-.708L2.707 8.5H14.5A.5.5 0 0 0 15 8z"/>
+                        </svg>
+                        Return to Main Menu
+                    </a>
                 </div>
             </header>
 
@@ -102,6 +110,15 @@ def prompt_generator_ui():
                             <div class="card-body">
                                 <h5 class="card-title">Generate AI Art Prompts</h5>
                                 <p class="card-text">Upload an image and its VisualStruct analysis to generate optimized prompts for AI image generation.</p>
+                                <div class="alert alert-info mb-3">
+                                    <h6 class="alert-heading">How to use:</h6>
+                                    <ol class="mb-0">
+                                        <li>First analyze an image in the main VisualStruct tool</li>
+                                        <li>When the analysis is complete, save both the image and the JSON output</li>
+                                        <li>Upload both files here, select a style, and generate your prompt</li>
+                                        <li>Use the generated prompt with any text-to-image AI tool (Stable Diffusion, Midjourney, etc.)</li>
+                                    </ol>
+                                </div>
                                 
                                 <form id="promptForm" enctype="multipart/form-data">
                                     <div class="mb-3">
