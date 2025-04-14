@@ -805,7 +805,7 @@ def index():
                         
                         // Clear the progress interval
                         clearInterval(progressInterval);
-                    .then(data => {
+                        
                         // Show 100% when done
                         progressBar.style.width = '100%';
                         progressText.textContent = 'Complete! (100%)';
