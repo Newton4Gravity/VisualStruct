@@ -613,6 +613,38 @@ def index():
                     progressBar.style.width = '5%';
                     progressText.textContent = 'Starting upload... (5%)';
                     
+                    // Add custom handling for XHR to track upload progress directly
+                    let xhr = new XMLHttpRequest();
+                    let uploadComplete = false;
+                    
+                    // Set up direct upload progress tracking
+                    xhr.upload.onprogress = function(e) {
+                        if (e.lengthComputable) {
+                            // Calculate actual upload progress percentage (0-40%)
+                            const actualPercent = Math.round((e.loaded / e.total) * 40);
+                            
+                            // Update the progress bar with real progress data
+                            progressBar.style.width = `${actualPercent}%`;
+                            progressText.textContent = `Uploading file... (${actualPercent}%)`;
+                            
+                            // Update upload steps
+                            const stepNumber = Math.ceil((actualPercent / 100) * 5);
+                            uploadSteps.forEach((step, index) => {
+                                step.classList.remove('active', 'completed');
+                                if (index + 1 < stepNumber) {
+                                    step.classList.add('completed');
+                                } else if (index + 1 === stepNumber) {
+                                    step.classList.add('active');
+                                }
+                            });
+                            
+                            // Update progress line
+                            const progressWidth = ((stepNumber - 1) / 4 * 100) + 
+                                ((actualPercent % 20) / 20) * (100 / 4);
+                            stepsProgress.style.width = `${Math.min(progressWidth, 100)}%`;
+                        }
+                    };
+                    
                     // Calculate simulated progress based on file size
                     // For larger files, we'll take more time for each step
                     const fileSizeMB = file.size / (1024 * 1024);
@@ -715,22 +747,64 @@ def index():
                     // Start the progress simulation
                     progressInterval = setInterval(updateProgress, stepDuration);
                     
-                    // Perform the actual upload
-                    fetch('/upload/', {
-                        method: 'POST',
-                        body: formData
-                    })
-                    .then(response => {
-                        // Clear the progress interval when we get a response
+                    // Set up the XHR request for better upload tracking
+                    xhr.open('POST', '/upload/', true);
+                    
+                    // Handle XHR error
+                    xhr.onerror = function() {
                         clearInterval(progressInterval);
                         
-                        if (!response.ok) {
-                            return response.json().then(data => {
-                                throw new Error(data.error || 'An error occurred during processing');
-                            });
-                        }
-                        return response.json();
-                    })
+                        // Reject the promise with a network error
+                        reject(new Error('Network error occurred. Please check your connection and try again.'));
+                    };
+                    
+                    // Handle XHR abort
+                    xhr.onabort = function() {
+                        clearInterval(progressInterval);
+                        reject(new Error('Upload was aborted.'));
+                    };
+                    
+                    // Handle XHR timeout
+                    xhr.ontimeout = function() {
+                        clearInterval(progressInterval);
+                        reject(new Error('Upload timed out. Please try again with a smaller file or check your connection.'));
+                    };
+                    
+                    // Create a promise for the XHR
+                    const uploadPromise = new Promise((resolve, reject) => {
+                        // Handle XHR load
+                        xhr.onload = function() {
+                            clearInterval(progressInterval);
+                            
+                            if (xhr.status >= 200 && xhr.status < 300) {
+                                try {
+                                    const data = JSON.parse(xhr.responseText);
+                                    resolve(data);
+                                } catch (e) {
+                                    reject(new Error('Invalid response from server'));
+                                }
+                            } else {
+                                try {
+                                    const errorData = JSON.parse(xhr.responseText);
+                                    reject(new Error(errorData.error || 'Server error occurred'));
+                                } catch (e) {
+                                    reject(new Error(`HTTP error ${xhr.status}`));
+                                }
+                            }
+                        };
+                        
+                        // Send the XHR with formData
+                        xhr.send(formData);
+                    });
+                    
+                    // Continue with processing the response as before
+                    uploadPromise
+                    .then(data => {
+                        // Handle successful response
+                        uploadComplete = true;
+                        
+                        // Clear the progress interval
+                        clearInterval(progressInterval);
                     .then(data => {
                         // Show 100% when done
                         progressBar.style.width = '100%';

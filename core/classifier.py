@@ -100,8 +100,9 @@ def classify_image(image_path):
         # Document: Has many text regions, possibly horizontal lines, few or no faces
         # Scene: Has neither clear document structure nor portrait characteristics
         
-        if face_count > 0 and face_count <= 3:
-            # Check if face is dominant in the image (occupies significant area)
+        # IMPROVED PORTRAIT DETECTION - prioritize finding faces
+        if face_count > 0:
+            # Calculate total face area
             face_area_total = 0
             for (x, y, w, h) in faces:
                 face_area = w * h
@@ -109,20 +110,28 @@ def classify_image(image_path):
             
             face_ratio = face_area_total / (width * height)
             
-            if face_ratio > 0.05:  # Face occupies more than 5% of image
+            # More generous threshold for portrait detection
+            # Changed from 0.05 to 0.01 to catch more subtle portraits
+            if face_ratio > 0.01:
                 image_type = "portrait"
                 confidence = min(0.7 + face_ratio, 0.95)  # Higher confidence for larger faces
                 
-                # Double-check: if there's a lot of text, might be a document with a face
-                if text_region_count > 20 and horizontal_lines > 5:
-                    if text_region_count > face_count * 10:  # Much more text than faces
+                # Only override portrait if extremely document-like
+                # Requires much more evidence to overrule a face detection
+                if text_region_count > 40 and horizontal_lines > 10:
+                    if text_region_count > face_count * 20:  # Need much more text to override portrait
                         image_type = "document"
-                        confidence = 0.7
+                        confidence = 0.65  # Lower confidence for this edge case
             else:
-                # Small faces might be part of a scene
-                image_type = "scene"
-                confidence = 0.6
-        elif text_region_count > 10 or horizontal_lines > 5:
+                # Even small faces often indicate a portrait or scene with people
+                # Bias toward portrait for any face detection
+                if face_count >= 1:
+                    image_type = "portrait"  # Assume portrait even with small faces
+                    confidence = 0.7
+                else:
+                    image_type = "scene"
+                    confidence = 0.6
+        elif text_region_count > 15 or horizontal_lines > 5:
             image_type = "document"
             confidence = min(0.6 + (text_region_count / 100), 0.95)
         else:
