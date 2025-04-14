@@ -1,0 +1,165 @@
+
+
+⸻
+
+
+
+# VisualStruct Deployment Instructions (For Replit System)
+
+This guide outlines how **Replit** should automatically deploy and initialize the `VisualStruct` application — a DeepSeek-style vision-language backend for structured image and document analysis.
+
+---
+
+## 1. Project Initialization
+
+- Create a new Python project:
+  - **Repl Name**: `VisualStruct`
+  - **Language**: Python 3.x
+  - **Environment**: Replit default
+
+---
+
+## 2. Unpack the Application Bundle
+
+- Upload the file: `VisualStruct.zip`
+- Extract its contents
+- Move all files/folders from `/VisualStruct/` into the project root
+- Delete the `.zip` file and now-empty `VisualStruct/` folder
+
+---
+
+## 3. File Structure Verification
+
+Ensure the following structure exists:
+
+.
+├── main.py
+├── api/
+│   └── routes.py
+├── core/
+│   ├── ocr.py
+│   ├── vision.py
+│   └── formatter.py
+├── templates/
+│   └── index.html
+├── requirements.txt
+├── README.md
+└── logs/
+└── setup_log.json
+
+---
+
+## 4. Install Required Python Packages
+
+In the shell, run:
+
+```bash
+pip install -r requirements.txt
+
+Ensure the following packages are installed:
+	•	fastapi
+	•	uvicorn
+	•	pillow
+	•	paddleocr
+	•	opencv-python
+	•	numpy
+	•	python-multipart
+	•	jinja2
+
+⸻
+
+5. Create and Initialize Log File
+	•	Create a directory: logs/
+	•	Inside logs/, create a file: setup_log.json
+	•	Paste the following content:
+
+{
+  "log": [],
+  "status": "initialized"
+}
+
+
+
+⸻
+
+6. Enable Logging in Main Application
+	•	Modify main.py to append logs to logs/setup_log.json on each boot and run:
+
+from fastapi import FastAPI
+from api.routes import router
+import json
+from datetime import datetime
+
+app = FastAPI()
+app.include_router(router)
+
+def log_event(event: str):
+    with open("logs/setup_log.json", "r+") as file:
+        data = json.load(file)
+        data["log"].append({
+            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "event": event
+        })
+        file.seek(0)
+        json.dump(data, file, indent=2)
+
+log_event("App initialized")
+
+if __name__ == "__main__":
+    import uvicorn
+    log_event("Server started")
+    uvicorn.run("main:app", host="0.0.0.0", port=5000)
+
+
+
+⸻
+
+7. Launch Server
+	•	Run main.py
+	•	Confirm the following output:
+
+Uvicorn running on http://0.0.0.0:5000
+
+
+
+⸻
+
+8. Confirm API Endpoint
+	•	Make a POST request to /upload/ with a valid image
+	•	Expected response is structured JSON with:
+	•	image_metadata
+	•	detected_text
+	•	objects
+	•	summary
+
+⸻
+
+9. Log All Future Actions
+
+Every successful route execution or operation (e.g. OCR run, object detection) should be logged to setup_log.json.
+
+Example Log Format:
+
+{
+  "log": [
+    {
+      "timestamp": "2025-04-14T14:01:02Z",
+      "event": "Image uploaded and parsed"
+    }
+  ],
+  "status": "running"
+}
+
+
+
+⸻
+
+10. Status
+
+If all above steps complete successfully, update:
+
+"status": "running"
+
+in logs/setup_log.json.
+
+⸻
