@@ -51,16 +51,7 @@ def classify_image(image_path):
         # 1. Face Detection - using Haar Cascade for simplicity
         # In a production system, we would use a more robust model like MTCNN or YOLO
         face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
-        # Adjusted parameters for more conservative face detection:
-        # - Increased scale factor from 1.1 to 1.3 (requires features to be more clearly defined)
-        # - Increased minNeighbors from 5 to 8 (requires more consensus to detect a face)
-        # - Added minSize to ignore very small detections
-        faces = face_cascade.detectMultiScale(
-            rgb_image, 
-            scaleFactor=1.3,  # More conservative scaling (was 1.1)
-            minNeighbors=8,   # Require more consensus (was 5)
-            minSize=(30, 30)  # Minimum face size
-        )
+        faces = face_cascade.detectMultiScale(rgb_image, 1.1, 5)
         
         # 2. Text Detection - check for significant text areas
         # Convert to grayscale for text detection
