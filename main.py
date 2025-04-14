@@ -728,89 +728,118 @@ def index():
                 
                 // Function to display results
                 function displayResults(data) {
-                    // Hide loading, show results
-                    setTimeout(() => {
-                        loadingContainer.style.display = 'none';
-                        resultsContainer.style.display = 'block';
-                        
-                        // Clear previous results
-                        resultsContainer.innerHTML = '';
-                        
-                        // Create structured output
-                        const imageType = data.metadata.image_type;
-                        
-                        // Header
-                        const header = document.createElement('h2');
-                        header.textContent = `Analysis Results: ${capitalize(imageType)}`;
-                        
-                        // Metadata section
-                        const metadataDiv = document.createElement('div');
-                        metadataDiv.classList.add('result-section');
-                        metadataDiv.innerHTML = `
-                            <h3>Image Information</h3>
-                            <ul>
-                                <li><strong>Type:</strong> ${capitalize(imageType)}</li>
-                                <li><strong>Dimensions:</strong> ${data.metadata.width} × ${data.metadata.height}</li>
-                                <li><strong>File size:</strong> ${(data.metadata.size / (1024 * 1024)).toFixed(2)} MB</li>
-                            </ul>
-                        `;
-                        
-                        // Summary
-                        const summaryDiv = document.createElement('div');
-                        summaryDiv.classList.add('result-section');
-                        summaryDiv.innerHTML = `
-                            <h3>Summary</h3>
-                            <p>${data.summary.description}</p>
-                        `;
-                        
-                        // Append main sections
-                        resultsContainer.appendChild(header);
-                        resultsContainer.appendChild(metadataDiv);
-                        resultsContainer.appendChild(summaryDiv);
-                        
-                        // Text content if available
-                        if (data.text) {
-                            const textDiv = document.createElement('div');
-                            textDiv.classList.add('result-section');
-                            textDiv.innerHTML = `
-                                <h3>Extracted Text</h3>
-                                <div class="text-content">${formatTextContent(data.text.content || '')}</div>
-                            `;
-                            resultsContainer.appendChild(textDiv);
-                        }
-                        
-                        // Objects detected
-                        if (data.objects && data.objects.items && data.objects.items.length > 0) {
-                            const objectsDiv = document.createElement('div');
-                            objectsDiv.classList.add('result-section');
-                            objectsDiv.innerHTML = `<h3>Detected Objects</h3>`;
-                            
-                            const objectsList = document.createElement('ul');
-                            data.objects.items.forEach(item => {
-                                const li = document.createElement('li');
-                                li.innerHTML = `<strong>${capitalize(item.label)}</strong> (${(item.confidence * 100).toFixed(1)}% confidence)`;
-                                objectsList.appendChild(li);
-                            });
-                            
-                            objectsDiv.appendChild(objectsList);
-                            resultsContainer.appendChild(objectsDiv);
-                        }
-                        
-                        // Add a restart button
-                        const restartDiv = document.createElement('div');
-                        restartDiv.classList.add('restart-section');
-                        const restartBtn = document.createElement('button');
-                        restartBtn.textContent = 'Analyze Another Image';
-                        restartBtn.classList.add('analyze-btn');
-                        restartBtn.onclick = function() {
-                            resetUI();
-                        };
-                        restartDiv.appendChild(restartBtn);
-                        resultsContainer.appendChild(restartDiv);
-                        
-                        // Scroll to results
-                        resultsContainer.scrollIntoView({ behavior: 'smooth' });
-                    }, 2500); // Delay to show all steps completing
+                    try {
+                        // Hide loading, show results
+                        setTimeout(() => {
+                            try {
+                                loadingContainer.style.display = 'none';
+                                resultsContainer.style.display = 'block';
+                                
+                                // Clear previous results
+                                resultsContainer.innerHTML = '';
+                                
+                                // Safety check
+                                if (!data || !data.metadata) {
+                                    console.error("Invalid data structure", data);
+                                    throw new Error("Invalid response data");
+                                }
+                                
+                                // Create structured output
+                                const imageType = data.metadata.image_type || 'unknown';
+                                
+                                // Header
+                                const header = document.createElement('h2');
+                                header.textContent = `Analysis Results: ${capitalize(imageType)}`;
+                                
+                                // Metadata section
+                                const metadataDiv = document.createElement('div');
+                                metadataDiv.classList.add('result-section');
+                                metadataDiv.innerHTML = `
+                                    <h3>Image Information</h3>
+                                    <ul>
+                                        <li><strong>Type:</strong> ${capitalize(imageType)}</li>
+                                        <li><strong>Dimensions:</strong> ${data.metadata.width || 0} × ${data.metadata.height || 0}</li>
+                                        <li><strong>File size:</strong> ${((data.metadata.size || 0) / (1024 * 1024)).toFixed(2)} MB</li>
+                                    </ul>
+                                `;
+                                
+                                // Summary
+                                const summaryDiv = document.createElement('div');
+                                summaryDiv.classList.add('result-section');
+                                
+                                // Ensure summary exists
+                                const summaryText = data.summary && data.summary.description 
+                                    ? data.summary.description 
+                                    : 'No summary available';
+                                
+                                summaryDiv.innerHTML = `
+                                    <h3>Summary</h3>
+                                    <p>${summaryText}</p>
+                                `;
+                                
+                                // Append main sections
+                                resultsContainer.appendChild(header);
+                                resultsContainer.appendChild(metadataDiv);
+                                resultsContainer.appendChild(summaryDiv);
+                                
+                                // Text content if available
+                                if (data.text) {
+                                    const textDiv = document.createElement('div');
+                                    textDiv.classList.add('result-section');
+                                    
+                                    // Safely handle text content
+                                    let formattedText = formatTextContent(data.text.content || '');
+                                    
+                                    textDiv.innerHTML = `
+                                        <h3>Extracted Text</h3>
+                                        <div class="text-content">${formattedText}</div>
+                                    `;
+                                    resultsContainer.appendChild(textDiv);
+                                }
+                                
+                                // Objects detected
+                                if (data.objects && data.objects.items && data.objects.items.length > 0) {
+                                    const objectsDiv = document.createElement('div');
+                                    objectsDiv.classList.add('result-section');
+                                    objectsDiv.innerHTML = `<h3>Detected Objects</h3>`;
+                                    
+                                    const objectsList = document.createElement('ul');
+                                    data.objects.items.forEach(item => {
+                                        if (item && item.label) {
+                                            const li = document.createElement('li');
+                                            const confidence = item.confidence ? (item.confidence * 100).toFixed(1) : '?';
+                                            li.innerHTML = `<strong>${capitalize(item.label)}</strong> (${confidence}% confidence)`;
+                                            objectsList.appendChild(li);
+                                        }
+                                    });
+                                    
+                                    objectsDiv.appendChild(objectsList);
+                                    resultsContainer.appendChild(objectsDiv);
+                                }
+                                
+                                // Add a restart button
+                                const restartDiv = document.createElement('div');
+                                restartDiv.classList.add('restart-section');
+                                const restartBtn = document.createElement('button');
+                                restartBtn.textContent = 'Analyze Another Image';
+                                restartBtn.classList.add('analyze-btn');
+                                restartBtn.onclick = function() {
+                                    resetUI();
+                                };
+                                restartDiv.appendChild(restartBtn);
+                                resultsContainer.appendChild(restartDiv);
+                                
+                                // Scroll to results
+                                resultsContainer.scrollIntoView({ behavior: 'smooth' });
+                            } catch (innerError) {
+                                console.error("Error displaying results:", innerError);
+                                handleError("Failed to display results: " + innerError.message);
+                            }
+                        }, 2500); // Delay to show all steps completing
+                    } catch (outerError) {
+                        console.error("Fatal error in displayResults:", outerError);
+                        handleError("Could not process results: " + outerError.message);
+                    }
                 }
                 
                 // Helper to capitalize first letter
