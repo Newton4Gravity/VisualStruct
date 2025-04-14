@@ -1,12 +1,14 @@
 from flask import render_template, request, jsonify, make_response
 import os
 import json
+import traceback
 from datetime import datetime
 import tempfile
 from core.ocr import perform_ocr
 from core.vision import detect_objects
 from core.formatter import format_response
 from core.classifier import classify_image
+from core.screenshot_detector import is_likely_screenshot
 import shutil
 from PIL import Image
 import io
@@ -44,6 +46,25 @@ def setup_routes(app):
             str: The rendered HTML
         """
         return render_template("index.html")
+    
+    @app.errorhandler(Exception)
+    def handle_error(e):
+        """
+        Global error handler for all routes
+        
+        Returns:
+            jsonify: Error details
+        """
+        error_message = str(e)
+        stack_trace = traceback.format_exc()
+        log_event(f"Error: {error_message}\nStack trace: {stack_trace}")
+        
+        # Return JSON error response
+        return jsonify({
+            "error": "Processing failed",
+            "detail": error_message,
+            "timestamp": datetime.utcnow().isoformat() + "Z"
+        }), 500
 
     @app.route('/upload/', methods=['POST'])
     def upload_file():
@@ -57,20 +78,23 @@ def setup_routes(app):
             # Check if file exists in request
             if 'file' not in request.files:
                 log_event("No file part in the request")
-                return jsonify({"error": "No file part"}), 400
+                return jsonify({"error": "No file part", "detail": "No file was included in the request"}), 400
                 
             file = request.files['file']
             
             # Check if file is empty
             if file.filename == '':
                 log_event("No file selected for uploading")
-                return jsonify({"error": "No file selected"}), 400
+                return jsonify({"error": "No file selected", "detail": "The file has no name"}), 400
                 
             # Check if file is an image
             content_type = file.content_type
             if not content_type.startswith("image/"):
                 log_event(f"Invalid file type uploaded: {content_type}")
-                return jsonify({"error": "Only image files are allowed"}), 400
+                return jsonify({
+                    "error": "Only image files are allowed", 
+                    "detail": f"Received content type: {content_type}"
+                }), 400
             
             # Create a temporary file
             with tempfile.NamedTemporaryFile(delete=False) as temp_file:
@@ -83,6 +107,11 @@ def setup_routes(app):
                 width, height = image.size
                 format_type = image.format
                 
+                # Check if the image is a screenshot
+                is_screenshot, source_device = is_likely_screenshot(file.filename, image)
+                if is_screenshot:
+                    log_event(f"Detected screenshot from {source_device} device")
+                
                 # Get image metadata
                 image_metadata = {
                     "filename": file.filename,
@@ -90,7 +119,9 @@ def setup_routes(app):
                     "size": os.path.getsize(temp_file_path),
                     "width": width,
                     "height": height,
-                    "format": format_type
+                    "format": format_type,
+                    "is_screenshot": is_screenshot,
+                    "screenshot_source": source_device if is_screenshot else None
                 }
                 
                 # Classify the image type first
@@ -103,7 +134,7 @@ def setup_routes(app):
                 if image_type == "document":
                     # For documents, perform OCR
                     log_event("Starting OCR processing for document")
-                    text_results = perform_ocr(temp_file_path)
+                    text_results = perform_ocr(temp_file_path, is_screenshot)
                     log_event("OCR processing completed")
                 else:
                     # For portraits and scenes, skip OCR
@@ -125,15 +156,32 @@ def setup_routes(app):
                 response_data["classification"] = {
                     "image_type": image_type,
                     "confidence": classification.get("confidence", 0.0),
-                    "features": classification.get("features", {})
+                    "features": classification.get("features", {}),
+                    "is_screenshot": is_screenshot,
+                    "screenshot_source": source_device if is_screenshot else None
                 }
+                
+                # Include warning if this is a screenshot of the app itself
+                if is_screenshot and text_results.get("is_filtered", False):
+                    response_data["warnings"]["is_app_screenshot"] = True
+                    response_data["warnings"]["screenshot_note"] = (
+                        "This appears to be a screenshot of the VisualStruct app itself. "
+                        "Some UI text has been filtered from the results."
+                    )
                 
                 log_event(f"Image uploaded and processed successfully as {image_type}")
                 return jsonify(response_data)
             finally:
                 # Clean up the temporary file
-                os.unlink(temp_file_path)
+                if os.path.exists(temp_file_path):
+                    os.unlink(temp_file_path)
                 
         except Exception as e:
             log_event(f"Error processing upload: {str(e)}")
-            return jsonify({"error": f"Error processing image: {str(e)}"}), 500
+            # Return a more detailed error response
+            error_detail = str(e)
+            return jsonify({
+                "error": "Processing failed",
+                "detail": error_detail,
+                "timestamp": datetime.utcnow().isoformat() + "Z"
+            }), 500

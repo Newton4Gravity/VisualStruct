@@ -59,6 +59,74 @@
     {
       "timestamp": "2025-04-14T16:19:53.030421Z",
       "event": "App initialized"
+    },
+    {
+      "timestamp": "2025-04-14T16:20:55.127741Z",
+      "event": "App initialized"
+    },
+    {
+      "timestamp": "2025-04-14T16:21:37.657426Z",
+      "event": "Starting image classification"
+    },
+    {
+      "timestamp": "2025-04-14T16:21:38.292560Z",
+      "event": "Image classified as document with confidence 0.60"
+    },
+    {
+      "timestamp": "2025-04-14T16:21:38.303764Z",
+      "event": "Image classified as: document"
+    },
+    {
+      "timestamp": "2025-04-14T16:21:38.304101Z",
+      "event": "Starting OCR processing for document"
+    },
+    {
+      "timestamp": "2025-04-14T16:21:43.545814Z",
+      "event": "OCR completed with 70 text regions detected"
+    },
+    {
+      "timestamp": "2025-04-14T16:21:43.547473Z",
+      "event": "OCR processing completed"
+    },
+    {
+      "timestamp": "2025-04-14T16:21:43.547809Z",
+      "event": "Starting object detection for document"
+    },
+    {
+      "timestamp": "2025-04-14T16:21:43.603382Z",
+      "event": "Object detection completed with 1 objects found"
+    },
+    {
+      "timestamp": "2025-04-14T16:21:43.604703Z",
+      "event": "Object detection completed"
+    },
+    {
+      "timestamp": "2025-04-14T16:21:43.605474Z",
+      "event": "Summary generated successfully for document"
+    },
+    {
+      "timestamp": "2025-04-14T16:21:43.608025Z",
+      "event": "Response formatted successfully for document type"
+    },
+    {
+      "timestamp": "2025-04-14T16:21:43.608623Z",
+      "event": "Image uploaded and processed successfully as document"
+    },
+    {
+      "timestamp": "2025-04-14T16:27:44.659345Z",
+      "event": "App initialized"
+    },
+    {
+      "timestamp": "2025-04-14T16:28:52.268709Z",
+      "event": "App initialized"
+    },
+    {
+      "timestamp": "2025-04-14T16:29:41.696183Z",
+      "event": "App initialized"
+    },
+    {
+      "timestamp": "2025-04-14T16:30:07.520241Z",
+      "event": "App initialized"
     }
   ],
   "status": "running"

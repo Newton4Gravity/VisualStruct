@@ -1,0 +1,136 @@
+# VisualStruct Error Report & Fix Guide: “Network response was not ok”
+
+---
+
+## Overview
+
+A user uploaded a **screenshot of the VisualStruct app** interface, which caused a `Network response was not ok` error and resulted in misleading OCR outputs.
+
+---
+
+## ✅ What Worked Correctly
+
+- The app correctly **classified the image** as a `document screenshot`.
+- **Text extraction succeeded**, detecting readable UI text like:
+  - `"Upload any document..."`
+  - `"VisualStruct"`
+  - `"Error processing document: Network response was not ok"`
+
+---
+
+## ❌ What Went Wrong
+
+### 1. **Frontend Fetch Error**
+- **Message:** `"Network response was not ok"`
+- Likely cause: the backend returned a non-JSON 500 error, and `res.json()` failed.
+
+### 2. **OCR Parsed VisualStruct UI**
+- Screenshot included the interface elements of VisualStruct itself.
+- OCR captured:
+Upload any document or image…
+Error processing document…
+- This polluted the structured JSON response.
+
+---
+
+## ✅ Fixes Required
+
+### A. **Backend: Harden the Upload Endpoint**
+
+Update `/upload/` in `api/routes.py`:
+
+```python
+from fastapi.responses import JSONResponse
+
+@router.post("/upload/")
+async def upload(file: UploadFile = File(...)):
+  try:
+      image_bytes = await file.read()
+      image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+      text_data = extract_text(image)
+      object_data = detect_objects(image)
+      structured = format_output(image, text_data, object_data)
+      return JSONResponse(content=structured)
+  except Exception as e:
+      return JSONResponse(
+          content={"error": "Processing failed", "detail": str(e)},
+          status_code=500
+      )
+
+
+
+
+
+B. 
+Frontend: Catch and Display Server Error Details
+
+
+Modify your script.js or inline JavaScript:
+try {
+  const res = await fetch("/upload", {
+    method: "POST",
+    body: formData
+  });
+
+  if (!res.ok) {
+    const error = await res.json();
+    alert(`Error processing document: ${error.detail || "Unknown error"}`);
+    return;
+  }
+
+  const data = await res.json();
+  // Handle successful response
+} catch (err) {
+  alert(`Error: ${err.message}`);
+}
+
+
+
+
+
+✨ Enhancements for Screenshot Input
+
+
+
+1. 
+Source Detection Heuristics
+
+
+Add a field in the output JSON:
+"source_hint": "screenshot",
+"source_device": "mobile",
+Trigger this logic based on:
+
+File name contains IMG_ or screenshot
+Image size matches mobile aspect ratios
+
+
+
+
+
+2. 
+Filter Known UI Text From OCR Output
+
+
+Add filtering in ocr.py:
+BLACKLIST = ["Upload any document", "VisualStruct", "Powered by DeepSeek-style"]
+
+def clean_text_blocks(text_blocks):
+    return [block for block in text_blocks if all(
+        keyword.lower() not in block['text'].lower() for keyword in BLACKLIST
+    )]
+Apply after OCR:
+text_data = clean_text_blocks(extract_text(image))
+
+
+
+
+
+✅ Summary of Actions
+
+
+
+
+
+
+

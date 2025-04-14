@@ -330,15 +330,58 @@
                     method: 'POST',
                     body: formData
                 })
-                .then(response => {
-                    if (!response.ok) {
-                        throw new Error('Network response was not ok');
+                .then(async response => {
+                    // Try to parse the response as JSON regardless of status code
+                    let responseData;
+                    let errorDetail = '';
+                    
+                    try {
+                        responseData = await response.json();
+                        
+                        // If response has error details from our API
+                        if (responseData.error && responseData.detail) {
+                            errorDetail = responseData.detail;
+                        }
+                    } catch (parseError) {
+                        // If JSON parsing fails, use the status text
+                        errorDetail = response.statusText || 'Unknown error';
                     }
-                    return response.json();
+                    
+                    // Now check if the response was not OK
+                    if (!response.ok) {
+                        throw new Error(errorDetail || 'Server error');
+                    }
+                    
+                    // Continue with the successful response
+                    return responseData;
                 })
                 .then(data => {
                     // Hide loading indicator
                     loadingIndicator.style.display = 'none';
+                    
+                    // Check for warnings in the data
+                    if (data.warnings && data.warnings.is_app_screenshot) {
+                        // Show a warning for app screenshots
+                        const warningMessage = data.warnings.screenshot_note || 
+                            "This appears to be a screenshot of the VisualStruct app itself.";
+                        
+                        // Display the warning as a toast or alert
+                        const warningElement = document.createElement('div');
+                        warningElement.className = 'alert alert-warning alert-dismissible fade show';
+                        warningElement.innerHTML = `
+                            <strong>Screenshot Detected:</strong> ${warningMessage}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        `;
+                        
+                        // Add the warning to the top of the results
+                        resultContainer.prepend(warningElement);
+                        
+                        // Auto-dismiss after 8 seconds
+                        setTimeout(() => {
+                            warningElement.classList.remove('show');
+                            setTimeout(() => warningElement.remove(), 500);
+                        }, 8000);
+                    }
                     
                     // Display results
                     displayResults(data, file);
@@ -348,11 +391,32 @@
                 })
                 .catch(error => {
                     console.error('Error:', error);
-                    alert('Error processing document: ' + error.message);
                     
-                    // Hide loading indicator and show upload container again
+                    // Create a better error message element
+                    const errorContainer = document.createElement('div');
+                    errorContainer.className = 'alert alert-danger mt-3';
+                    errorContainer.innerHTML = `
+                        <h5 class="alert-heading">Processing Error</h5>
+                        <p>${error.message || 'An unknown error occurred'}</p>
+                        <hr>
+                        <p class="mb-0">Please try again with a different image.</p>
+                    `;
+                    
+                    // Hide loading spinner
                     loadingIndicator.style.display = 'none';
+                    
+                    // Show error in upload container
                     uploadContainer.style.display = 'block';
+                    
+                    // Remove any previous error messages
+                    const previousErrors = uploadContainer.querySelectorAll('.alert-danger');
+                    previousErrors.forEach(el => el.remove());
+                    
+                    // Add error message to upload container
+                    uploadContainer.appendChild(errorContainer);
+                    
+                    // Scroll to error message
+                    errorContainer.scrollIntoView({ behavior: 'smooth' });
                 });
             }
             

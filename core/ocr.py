@@ -3,6 +3,7 @@ import numpy as np
 import os
 import tempfile
 import json
+import re
 from datetime import datetime
 import pytesseract
 from PIL import Image
@@ -27,12 +28,93 @@ def log_event(event: str):
     except Exception as e:
         print(f"Error logging event: {e}")
 
-def perform_ocr(image_path):
+# Define text patterns to filter out from screenshots of the VisualStruct UI
+UI_TEXT_BLACKLIST = [
+    "Upload any document",
+    "VisualStruct",
+    "Powered by DeepSeek",
+    "Drag & Drop",
+    "Browse Files",
+    "Analyzing your document",
+    "Document Analysis",
+    "Error processing",
+    "Network response",
+    "Summary",
+    "Text",
+    "Objects",
+    "Raw Data"
+]
+
+def is_ui_text(text):
+    """
+    Check if text matches known UI text patterns that should be filtered out
+    
+    Args:
+        text (str): Text to check
+        
+    Returns:
+        bool: Whether the text matches UI patterns
+    """
+    text_lower = text.lower()
+    
+    # Check for exact matches with blacklist items
+    for blacklist_item in UI_TEXT_BLACKLIST:
+        if blacklist_item.lower() in text_lower:
+            return True
+    
+    # Check for specific UI patterns
+    ui_patterns = [
+        r"drag\s*&\s*drop",
+        r"browse\s*files",
+        r"supported\s*format",
+        r"document\s*(info|type)",
+        r"file\s*(name|size)",
+        r"content\s*analysis",
+        r"words?\s*detected",
+        r"objects?\s*detected",
+        r"analyze\s*new",
+        r"loading",
+        r"processing",
+        r"error"
+    ]
+    
+    for pattern in ui_patterns:
+        if re.search(pattern, text_lower):
+            return True
+    
+    return False
+
+def filter_ui_text(text_blocks):
+    """
+    Filter out text blocks that match UI text patterns
+    
+    Args:
+        text_blocks (list): List of text block dictionaries
+        
+    Returns:
+        list: Filtered text blocks
+    """
+    filtered_blocks = []
+    filtered_count = 0
+    
+    for block in text_blocks:
+        if not is_ui_text(block["text"]):
+            filtered_blocks.append(block)
+        else:
+            filtered_count += 1
+    
+    if filtered_count > 0:
+        log_event(f"Filtered out {filtered_count} UI text blocks")
+    
+    return filtered_blocks
+
+def perform_ocr(image_path, is_screenshot=False):
     """
     Perform OCR on an image using pytesseract
     
     Args:
         image_path (str): Path to the image file
+        is_screenshot (bool): Whether the image is a screenshot
         
     Returns:
         dict: OCR results with text and positions
@@ -140,10 +222,16 @@ def perform_ocr(image_path):
                             "source": "preprocessed"
                         })
             
+            # If this is a screenshot, filter out UI text
+            if is_screenshot:
+                log_event("Filtering UI text from screenshot")
+                combined_results = filter_ui_text(combined_results)
+            
             # Format results for the API response
             result = {
                 "detected_text": combined_results,
-                "text_summary": " ".join([item["text"] for item in combined_results])
+                "text_summary": " ".join([item["text"] for item in combined_results]),
+                "is_filtered": is_screenshot  # Flag to indicate if UI text filtering was applied
             }
             
             log_event(f"OCR completed with {len(combined_results)} text regions detected")
