@@ -7,7 +7,7 @@ class ErrorConsole {
     constructor(options = {}) {
         this.options = {
             maxErrors: options.maxErrors || 100,
-            autoShow: options.autoShow !== false,
+            autoShow: false, // Force autoShow to be false
             position: options.position || 'bottom-right',
             ...options
         };
@@ -16,6 +16,7 @@ class ErrorConsole {
         this.isExpanded = false;
         this.isVisible = false;
         
+        // Errors are captured but console UI is not shown
         this.init();
     }
     
@@ -31,10 +32,11 @@ class ErrorConsole {
     }
     
     createConsoleElement() {
-        // Create the main console element
+        // Create a hidden container to store errors without showing in UI
         const consoleEl = document.createElement('div');
         consoleEl.id = 'vs-error-console';
         consoleEl.className = 'minimized';
+        consoleEl.style.display = 'none'; // Always hidden
         
         // Create header
         const header = document.createElement('div');
@@ -96,11 +98,12 @@ class ErrorConsole {
         consoleEl.appendChild(header);
         consoleEl.appendChild(content);
         
-        // Add to the DOM
+        // Add to the DOM but keep hidden
         document.body.appendChild(consoleEl);
     }
     
     createErrorBadge() {
+        // Create a hidden badge that will never be shown
         const badge = document.createElement('div');
         badge.id = 'vs-error-badge';
         badge.innerHTML = `
@@ -111,10 +114,10 @@ class ErrorConsole {
             <span>0</span>
         `;
         
-        // Initially hidden until first error
+        // Always hidden - never show the badge
         badge.style.display = 'none';
         
-        // Add to the DOM
+        // Add to the DOM but keep hidden
         document.body.appendChild(badge);
     }
     
@@ -145,14 +148,15 @@ class ErrorConsole {
     }
     
     show() {
+        // Never actually show the console UI
         const consoleEl = document.getElementById('vs-error-console');
-        consoleEl.style.display = 'block';
+        consoleEl.style.display = 'none';
         
-        // Hide the badge when console is shown
+        // Keep badge hidden
         const badge = document.getElementById('vs-error-badge');
         badge.style.display = 'none';
         
-        this.isVisible = true;
+        this.isVisible = false; // Always keep as not visible
     }
     
     hide() {
@@ -200,7 +204,7 @@ class ErrorConsole {
     addError(errorData) {
         const content = document.getElementById('vs-error-console-content');
         
-        // Create error item element
+        // Create error item element for internal storage (never shown to user)
         const errorItem = document.createElement('div');
         errorItem.className = 'error-item';
         
@@ -237,32 +241,30 @@ class ErrorConsole {
             </div>
         `;
         
-        // Add to console
+        // Store in the hidden content area
         content.appendChild(errorItem);
         content.scrollTop = content.scrollHeight;
         
-        // Update error count
+        // Update error count (internal only, not shown to user)
         this.errorCount++;
         document.getElementById('vs-error-count').textContent = `(${this.errorCount})`;
         
-        // Update error badge
+        // Keep badge hidden always
         const badge = document.getElementById('vs-error-badge');
-        badge.querySelector('span').textContent = this.errorCount;
+        badge.style.display = 'none';
         
-        // Show badge if console is hidden
-        if (!this.isVisible) {
-            badge.style.display = 'flex';
-        }
-        
-        // Show console if auto-show is enabled
+        // Never show the console UI
         if (this.options.autoShow && !this.isVisible) {
-            this.show();
+            // Don't call show() to prevent UI visibility
         }
         
-        // Limit the number of errors displayed
+        // Limit the number of errors stored
         while (content.children.length > this.options.maxErrors) {
             content.removeChild(content.firstChild);
         }
+        
+        // Log to server without showing UI
+        console.log(`Error captured but not displayed: ${errorType} - ${errorMessage}`);
     }
     
     clearErrors() {
