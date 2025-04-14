@@ -241,10 +241,10 @@
         // File size validation function
         function validateFileSize(input) {
             const file = input.files[0];
-            const maxSize = 5 * 1024 * 1024; // 5MB
+            const maxSize = 30 * 1024 * 1024; // 30MB - HD version supports larger files
             
             if (file && file.size > maxSize) {
-                alert('Please select a file smaller than 5MB. Large files may cause processing errors.');
+                alert('Please select a file smaller than 30MB. Files larger than 30MB are not supported.');
                 input.value = ''; // Clear the file input
                 return false;
             }
@@ -320,10 +320,10 @@
                 if (files.length > 0) {
                     // Validate file size before processing
                     const file = files[0];
-                    const maxSize = 5 * 1024 * 1024; // 5MB
+                    const maxSize = 30 * 1024 * 1024; // 30MB - HD version supports larger files
                     
                     if (file.size > maxSize) {
-                        alert('Please select a file smaller than 5MB. Large files may cause processing errors.');
+                        alert('Please select a file smaller than 30MB. Files larger than 30MB are not supported.');
                         return;
                     }
                     
