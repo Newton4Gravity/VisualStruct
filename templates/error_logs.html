@@ -90,7 +90,7 @@
             <h1>VisualStruct Error Logs</h1>
             <div>
                 <button id="clearLogsBtn" class="btn btn-outline-danger me-2">Clear Logs</button>
-                <a href="/" class="btn btn-outline-light">Back to Home</a>
+                <a href="/" id="homeButton" class="btn btn-outline-light">Back to Home</a>
             </div>
         </header>
         
@@ -249,6 +249,16 @@
     
     <script>
         document.addEventListener('DOMContentLoaded', function() {
+            // Add dev_key parameter to Home button
+            const homeButton = document.getElementById('homeButton');
+            if (homeButton) {
+                const urlParams = new URLSearchParams(window.location.search);
+                const devKey = urlParams.get('dev_key');
+                if (devKey) {
+                    homeButton.href = `/?dev_key=${devKey}`;
+                }
+            }
+            
             // Search functionality
             const searchInput = document.getElementById('errorSearch');
             if (searchInput) {
@@ -291,7 +301,12 @@
             if (clearLogsBtn) {
                 clearLogsBtn.addEventListener('click', function() {
                     if (confirm('Are you sure you want to clear all error logs? This action cannot be undone.')) {
-                        fetch('/clear-error-logs', {
+                        // Get dev_key from URL params
+                        const urlParams = new URLSearchParams(window.location.search);
+                        const devKey = urlParams.get('dev_key');
+                        
+                        // Include dev_key in the request URL
+                        fetch(`/clear-error-logs?dev_key=${devKey}`, {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json'

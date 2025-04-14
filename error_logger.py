@@ -40,10 +40,7 @@ def setup_error_logging_routes(app):
     Args:
         app: Flask application
     """
-    # Create a blueprint for error logging routes
-    error_routes = Blueprint('error_routes', __name__)
-    
-    @error_routes.route('/log-client-error', methods=['POST'])
+    @app.route('/log-client-error', methods=['POST'])
     def log_client_error():
         """
         Endpoint to log client-side errors
@@ -80,7 +77,7 @@ def setup_error_logging_routes(app):
             logger.error(f"Error logging client error: {str(e)}")
             return jsonify({"status": "error", "message": f"Failed to log error: {str(e)}"}), 500
     
-    @error_routes.route('/view-errors')
+    @app.route('/view-errors')
     @developer_only
     def view_errors():
         """
@@ -101,7 +98,7 @@ def setup_error_logging_routes(app):
             logger.error(f"Error viewing error logs: {str(e)}")
             return jsonify({"status": "error", "message": f"Failed to view error logs: {str(e)}"}), 500
     
-    @error_routes.route('/clear-error-logs', methods=['POST'])
+    @app.route('/clear-error-logs', methods=['POST'])
     @developer_only
     def clear_error_logs():
         """
@@ -131,9 +128,6 @@ def setup_error_logging_routes(app):
         except Exception as e:
             logger.error(f"Error clearing error logs: {str(e)}")
             return jsonify({"status": "error", "message": f"Failed to clear error logs: {str(e)}"}), 500
-    
-    # Register the blueprint
-    app.register_blueprint(error_routes)
     
     # Set up error handler for 500 errors
     @app.errorhandler(500)
