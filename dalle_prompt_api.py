@@ -80,10 +80,65 @@ def prompt_generator_ui():
             .spinner-border {
                 display: none;
             }
+            /* Mobile-Friendly Navigation */
+            .app-navigation {
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                background-color: var(--bs-dark);
+                border-top: 1px solid var(--bs-gray-700);
+                padding: 0.75rem 0;
+                z-index: 1000;
+                box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+                display: none;
+            }
+            .app-navigation .nav-item {
+                flex: 1;
+                text-align: center;
+            }
+            .app-navigation .nav-link {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                padding: 0.5rem;
+                color: var(--bs-gray-400);
+                transition: all 0.2s ease;
+            }
+            .app-navigation .nav-link:hover,
+            .app-navigation .nav-link.active {
+                color: var(--bs-primary);
+            }
+            .app-navigation .nav-icon {
+                font-size: 1.25rem;
+                margin-bottom: 0.25rem;
+            }
+            .app-navigation .nav-text {
+                font-size: 0.7rem;
+            }
+            .page-container {
+                padding-bottom: 5rem;
+            }
+            /* Responsive adjustments */
+            @media (max-width: 768px) {
+                .app-navigation {
+                    display: flex;
+                }
+                .style-option {
+                    flex: 1 0 calc(50% - 10px);
+                }
+                .hidden-mobile {
+                    display: none !important;
+                }
+                .container {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                }
+            }
         </style>
     </head>
     <body>
-        <div class="container py-4">
+        <div class="container py-4 page-container">
             <header class="pb-3 mb-4 border-bottom">
                 <div class="d-flex align-items-center justify-content-between w-100">
                     <div class="d-flex align-items-center">
