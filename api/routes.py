@@ -6,6 +6,7 @@ import tempfile
 from core.ocr import perform_ocr
 from core.vision import detect_objects
 from core.formatter import format_response
+from core.classifier import classify_image
 import shutil
 from PIL import Image
 import io
@@ -92,20 +93,42 @@ def setup_routes(app):
                     "format": format_type
                 }
                 
-                # Process the image with OCR
-                log_event("Starting OCR processing")
-                text_results = perform_ocr(temp_file_path)
-                log_event("OCR processing completed")
+                # Classify the image type first
+                log_event("Starting image classification")
+                classification = classify_image(temp_file_path)
+                image_type = classification.get("image_type", "document")
+                log_event(f"Image classified as: {image_type}")
                 
-                # Detect objects in the image
-                log_event("Starting object detection")
-                object_results = detect_objects(temp_file_path)
+                # Apply different processing based on image type
+                if image_type == "document":
+                    # For documents, perform OCR
+                    log_event("Starting OCR processing for document")
+                    text_results = perform_ocr(temp_file_path)
+                    log_event("OCR processing completed")
+                else:
+                    # For portraits and scenes, skip OCR
+                    log_event(f"Skipping OCR for {image_type}")
+                    text_results = {
+                        "detected_text": [],
+                        "text_summary": ""
+                    }
+                
+                # Detect objects in the image, passing the image type
+                log_event(f"Starting object detection for {image_type}")
+                object_results = detect_objects(temp_file_path, image_type)
                 log_event("Object detection completed")
                 
                 # Format the response
                 response_data = format_response(image_metadata, text_results, object_results)
                 
-                log_event("Image uploaded and parsed successfully")
+                # Add image classification details to the response
+                response_data["classification"] = {
+                    "image_type": image_type,
+                    "confidence": classification.get("confidence", 0.0),
+                    "features": classification.get("features", {})
+                }
+                
+                log_event(f"Image uploaded and processed successfully as {image_type}")
                 return jsonify(response_data)
             finally:
                 # Clean up the temporary file

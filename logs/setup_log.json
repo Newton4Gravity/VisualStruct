@@ -3,6 +3,62 @@
     {
       "timestamp": "2025-04-14T15:47:49.068733Z",
       "event": "App initialized"
+    },
+    {
+      "timestamp": "2025-04-14T16:07:19.584694Z",
+      "event": "Starting OCR processing"
+    },
+    {
+      "timestamp": "2025-04-14T16:07:29.052436Z",
+      "event": "OCR completed with 22 text regions detected"
+    },
+    {
+      "timestamp": "2025-04-14T16:07:29.056970Z",
+      "event": "OCR processing completed"
+    },
+    {
+      "timestamp": "2025-04-14T16:07:29.057292Z",
+      "event": "Starting object detection"
+    },
+    {
+      "timestamp": "2025-04-14T16:07:29.156682Z",
+      "event": "Object detection completed with 0 objects found"
+    },
+    {
+      "timestamp": "2025-04-14T16:07:29.162263Z",
+      "event": "Object detection completed"
+    },
+    {
+      "timestamp": "2025-04-14T16:07:29.162779Z",
+      "event": "Summary generated successfully"
+    },
+    {
+      "timestamp": "2025-04-14T16:07:29.164878Z",
+      "event": "Response formatted successfully"
+    },
+    {
+      "timestamp": "2025-04-14T16:07:29.165139Z",
+      "event": "Image uploaded and parsed successfully"
+    },
+    {
+      "timestamp": "2025-04-14T16:16:24.667175Z",
+      "event": "App initialized"
+    },
+    {
+      "timestamp": "2025-04-14T16:17:54.400466Z",
+      "event": "App initialized"
+    },
+    {
+      "timestamp": "2025-04-14T16:19:16.919440Z",
+      "event": "App initialized"
+    },
+    {
+      "timestamp": "2025-04-14T16:19:50.302694Z",
+      "event": "App initialized"
+    },
+    {
+      "timestamp": "2025-04-14T16:19:53.030421Z",
+      "event": "App initialized"
     }
   ],
   "status": "running"

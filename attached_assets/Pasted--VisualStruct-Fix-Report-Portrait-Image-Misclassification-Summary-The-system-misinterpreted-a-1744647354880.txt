@@ -1,0 +1,146 @@
+# VisualStruct Fix Report: Portrait Image Misclassification
+
+## Summary
+
+The system misinterpreted a portrait-style photo as a general document, leading to:
+
+- Invalid OCR results (garbage characters, low confidence)
+- No detected objects (missed human face/person)
+- An inaccurate summary (“simple document with limited content”)
+
+This Markdown outlines how to fix and upgrade the app for proper visual classification and structured response generation for image types like portraits or natural scenes.
+
+---
+
+## 1. Root Cause Breakdown
+
+### ❌ Current Misclassification:
+- **Image Type:** Portrait
+- **Incorrectly Identified As:** General Document
+- **Problematic Outcome:**
+  - OCR activated on a face → low-confidence junk characters
+  - Face/object detector failed to trigger
+  - Summary, object types, and word count all misaligned
+
+---
+
+## 2. Required Fixes
+
+### ✅ Fix #1: Add Image Type Classification
+- **New module:** `core/classifier.py`
+- Use either:
+  - `CLIP` or `BLIP-2` for zero-shot image type detection
+  - Lightweight CNN model to classify:
+    - `portrait`
+    - `document`
+    - `scene`
+- Purpose: Route input to the correct processing pipeline before any OCR or parsing begins.
+
+---
+
+### ✅ Fix #2: Replace Face/Object Detection Model
+- Replace basic `HaarCascade` with:
+  - `Dlib`, `MTCNN`, or
+  - `YOLOv8` (with `person` and `face` class detection enabled)
+- Add confidence threshold and bounding box return.
+
+---
+
+### ✅ Fix #3: Disable OCR for Non-Document Images
+- Skip OCR pipeline entirely for:
+  - Portraits
+  - Natural scenes
+  - Outdoor photos without embedded text
+- Avoids false positive noise and wasted compute.
+
+---
+
+### ✅ Fix #4: Add Scene Summarization for Portraits
+- Optional but valuable
+- Use `BLIP-2`, `InstructBLIP`, or `LLaVA` to generate:
+  - Descriptive caption
+  - Summary of environment and subject
+  - Optional personality traits, mood, or context
+
+---
+
+## 3. Example of Corrected Output
+
+```json
+{
+  "metadata": {
+    "document_type": "photo",
+    "filename": "IMG_3787.jpeg",
+    "format": "JPEG",
+    "height": 3480,
+    "width": 2610,
+    "processed_at": "2025-04-14T16:07:29Z"
+  },
+  "summary": {
+    "description": "Portrait of a young man with glasses and earbuds in a residential outdoor setting.",
+    "is_text_heavy": false,
+    "is_visual_heavy": true,
+    "object_count": 1,
+    "object_types": {
+      "person": 1
+    },
+    "word_count": 0
+  },
+  "text_content": {
+    "detected_text": [],
+    "text_summary": ""
+  },
+  "visual_content": {
+    "count": 1,
+    "detected_objects": [
+      {
+        "label": "person",
+        "bounding_box": [x1, y1, x2, y2],
+        "attributes": {
+          "glasses": true,
+          "earbuds": true,
+          "expression": "neutral",
+          "hooded_jacket": true
+        }
+      }
+    ]
+  },
+  "warnings": {
+    "contains_sensitive_info": false
+  }
+}
+
+
+
+
+
+4. Implementation To-Do List
+
+
+
+
+
+
+
+5. Logging Update
+
+
+Add this to your setup_log.json on misclassification:
+{
+  "timestamp": "2025-04-14T16:07:29Z",
+  "event": "Image misclassified as document — OCR noise generated. Routing logic will be updated."
+}
+
+
+
+
+
+6. Next Step
+
+
+Begin by generating:
+
+classifier.py (image type predictor)
+Update routes.py to handle image type before triggering OCR or parsing
+
+

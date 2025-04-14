@@ -1,6 +1,7 @@
 import json
 from datetime import datetime
 import re
+from core.scene_description import generate_scene_description
 
 def log_event(event: str):
     """
@@ -35,20 +36,26 @@ def format_response(image_metadata, text_results, object_results):
         dict: Combined structured results
     """
     try:
-        # Generate summary from text and object results
-        summary = generate_summary(text_results, object_results)
+        # Get image type from object detection results
+        image_type = object_results.get("image_type", "document")
         
-        # Check for sensitive information
+        # Generate summary based on image type
+        summary = generate_summary(text_results, object_results, image_type)
+        
+        # Check for sensitive information (only for documents with text)
         contains_sensitive_info = False
-        if "text_summary" in text_results:
+        if image_type == "document" and "text_summary" in text_results:
             contains_sensitive_info = detect_sensitive_info(text_results["text_summary"])
         
-        # Determine document type
-        document_type = "unknown"
-        if "text_summary" in text_results:
+        # Determine document/image type
+        content_type = "unknown"
+        if image_type == "document" and "text_summary" in text_results:
             text_content = text_results.get("text_summary", "")
             objects = object_results.get("detected_objects", [])
-            document_type = determine_document_type(text_content, objects)
+            content_type = determine_document_type(text_content, objects)
+        else:
+            # For non-document types, use the image type
+            content_type = image_type
         
         # Combine results
         result = {
@@ -58,7 +65,7 @@ def format_response(image_metadata, text_results, object_results):
                 "width": image_metadata.get("width", 0),
                 "height": image_metadata.get("height", 0),
                 "processed_at": datetime.utcnow().isoformat() + "Z",
-                "document_type": document_type
+                "document_type": content_type
             },
             "text_content": text_results,
             "visual_content": object_results,
@@ -68,7 +75,7 @@ def format_response(image_metadata, text_results, object_results):
             }
         }
         
-        log_event(f"Response formatted successfully")
+        log_event(f"Response formatted successfully for {image_type} type")
         return result
     
     except Exception as e:
@@ -80,13 +87,14 @@ def format_response(image_metadata, text_results, object_results):
             "visual_content": object_results
         }
 
-def generate_summary(text_results, object_results):
+def generate_summary(text_results, object_results, image_type="document"):
     """
     Generate a summary of the analyzed image content
     
     Args:
         text_results (dict): Results from OCR processing
         object_results (dict): Results from object detection
+        image_type (str): Type of image (portrait, document, scene)
         
     Returns:
         dict: Summary information
@@ -102,27 +110,36 @@ def generate_summary(text_results, object_results):
         # Count object types
         object_types = {}
         for obj in detected_objects:
-            obj_type = obj.get("type", "unknown")
+            obj_type = obj.get("type", obj.get("label", "unknown"))
             object_types[obj_type] = object_types.get(obj_type, 0) + 1
         
-        # Determine if it's text-heavy or visual-heavy
-        text_length = len(text_summary)
-        is_text_heavy = text_length > 100
-        is_visual_heavy = object_count > 5
-        
-        # Extract key metrics
-        word_count = len(text_summary.split()) if text_summary else 0
-        
-        # Generate a short description
-        description = ""
-        if is_text_heavy and is_visual_heavy:
-            description = "Mixed document with significant text and visual elements"
-        elif is_text_heavy:
-            description = "Text-heavy document with minimal visual elements"
-        elif is_visual_heavy:
-            description = "Visual-heavy document with minimal text"
+        # Different summary generation based on image type
+        if image_type in ["portrait", "scene"]:
+            # For portraits and scenes, use scene description generator
+            description = generate_scene_description(image_type, object_results)
+            
+            # For non-document types, text analysis is less relevant
+            is_text_heavy = False
+            word_count = 0
+            
+            # Visual weight depends on object count
+            is_visual_heavy = True
         else:
-            description = "Simple document with limited content"
+            # For documents, analyze text and visual balance
+            text_length = len(text_summary)
+            is_text_heavy = text_length > 100
+            is_visual_heavy = object_count > 5
+            word_count = len(text_summary.split()) if text_summary else 0
+            
+            # Generate a document description
+            if is_text_heavy and is_visual_heavy:
+                description = "Mixed document with significant text and visual elements"
+            elif is_text_heavy:
+                description = "Text-heavy document with minimal visual elements"
+            elif is_visual_heavy:
+                description = "Visual-heavy document with minimal text"
+            else:
+                description = "Simple document with limited content"
         
         # Compile the summary
         summary = {
@@ -134,7 +151,7 @@ def generate_summary(text_results, object_results):
             "is_visual_heavy": is_visual_heavy
         }
         
-        log_event(f"Summary generated successfully")
+        log_event(f"Summary generated successfully for {image_type}")
         return summary
     
     except Exception as e:
@@ -198,6 +215,10 @@ def detect_sensitive_info(text_content):
         bool: Whether sensitive information was detected
     """
     try:
+        # Skip if empty text
+        if not text_content:
+            return False
+            
         # Patterns for different types of sensitive information
         patterns = {
             "credit_card": r"\b(?:\d[ -]*?){13,16}\b",
