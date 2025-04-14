@@ -1,8 +1,10 @@
 from flask import Flask, request, jsonify, render_template_string, Response
 import io
 import json
+import os
 from PIL import Image, ImageOps
 import asyncio
+from werkzeug.utils import secure_filename
 
 # Import only what we need
 from api.routes import MAX_RESOLUTION, MAX_SIZE_MB, format_output, extract_text, detect_objects
@@ -395,7 +397,7 @@ def index():
             
             <div class="loading-container" id="loading-container">
                 <div class="loading-spinner"></div>
-                <p>Processing your document...</p>
+                <p id="progress-text">Processing your document...</p>
                 <div class="loading-progress">
                     <div class="progress-bar"></div>
                 </div>
@@ -514,12 +516,59 @@ def index():
                     
                     // Submit the form
                     const formData = new FormData(this);
+                    const file = fileInput.files[0];
                     
+                    // Set up progress tracking elements
+                    const progressBar = document.querySelector('.progress-bar');
+                    const progressText = document.getElementById('progress-text');
+                    
+                    // Show initial loading state
+                    progressBar.style.width = '5%';
+                    progressText.textContent = 'Starting upload... (5%)';
+                    
+                    // Calculate simulated progress based on file size
+                    // For larger files, we'll take more time for each step
+                    const fileSizeMB = file.size / (1024 * 1024);
+                    const totalSteps = fileSizeMB > 10 ? 8 : (fileSizeMB > 5 ? 6 : 4);
+                    const simulatedProgressSteps = [
+                        { percent: 20, message: 'Uploading file... (20%)' },
+                        { percent: 40, message: 'File received. Checking format... (40%)' },
+                        { percent: 60, message: 'Processing image... (60%)' },
+                        { percent: 75, message: 'Analyzing content... (75%)' },
+                        { percent: 85, message: 'Detecting objects... (85%)' },
+                        { percent: 90, message: 'Extracting text... (90%)' },
+                        { percent: 95, message: 'Finalizing results... (95%)' },
+                        { percent: 98, message: 'Almost done... (98%)' }
+                    ];
+                    
+                    // Function to update progress
+                    let currentStep = 0;
+                    let progressInterval;
+                    
+                    const updateProgress = () => {
+                        if (currentStep < totalSteps) {
+                            const stepInfo = simulatedProgressSteps[currentStep];
+                            progressBar.style.width = `${stepInfo.percent}%`;
+                            progressText.textContent = stepInfo.message;
+                            currentStep++;
+                        } else {
+                            clearInterval(progressInterval);
+                        }
+                    };
+                    
+                    // Start the progress simulation
+                    const stepDuration = fileSizeMB > 10 ? 2000 : (fileSizeMB > 5 ? 1500 : 1000);
+                    progressInterval = setInterval(updateProgress, stepDuration);
+                    
+                    // Perform the actual upload
                     fetch('/upload/', {
                         method: 'POST',
                         body: formData
                     })
                     .then(response => {
+                        // Clear the progress interval when we get a response
+                        clearInterval(progressInterval);
+                        
                         if (!response.ok) {
                             return response.json().then(data => {
                                 throw new Error(data.error || 'An error occurred during processing');
@@ -528,11 +577,18 @@ def index():
                         return response.json();
                     })
                     .then(data => {
-                        // Hide loading screen
-                        loadingContainer.style.display = 'none';
+                        // Show 100% when done
+                        progressBar.style.width = '100%';
+                        progressText.textContent = 'Complete! (100%)';
                         
-                        // Display results (future implementation)
-                        displayResults(data);
+                        // Short delay before showing results
+                        setTimeout(() => {
+                            // Hide loading screen
+                            loadingContainer.style.display = 'none';
+                            
+                            // Display results
+                            displayResults(data);
+                        }, 500);
                     })
                     .catch(error => {
                         // Hide loading screen
@@ -773,10 +829,8 @@ def index():
 
 @app.route('/upload/', methods=['POST'])
 def handle_upload():
+    temp_path = None
     try:
-        # Set a reasonable timeout for large file uploads
-        request.environ.get('gunicorn.socket', {}).settimeout(60)
-        
         if 'file' not in request.files:
             return jsonify({"error": "No file part"}), 400
             
@@ -785,26 +839,25 @@ def handle_upload():
         if file.filename == '':
             return jsonify({"error": "No file selected"}), 400
             
-        # Check content type
-        if not file.content_type.startswith('image/'):
+        # Make safe filename
+        import os
+        from werkzeug.utils import secure_filename
+        
+        # Check file type
+        file_type = file.content_type
+        if not file_type.startswith('image/'):
             return jsonify({"error": "Please upload an image file"}), 400
         
-        # Stream file to avoid loading all into memory at once
-        chunk_size = 1024 * 1024  # 1MB chunks
-        chunks = []
+        # Save the file temporarily to avoid memory issues with large files
+        secure_name = secure_filename(file.filename)
+        temp_path = f'/tmp/{secure_name}'
+        file.save(temp_path)
         
-        # Read in chunks to avoid memory issues
-        while True:
-            chunk = file.read(chunk_size)
-            if not chunk:
-                break
-            chunks.append(chunk)
-            
-        # Combine chunks
-        image_bytes = b''.join(chunks)
+        # Get file size
+        file_size = os.path.getsize(temp_path)
+        file_size_mb = file_size / (1024 * 1024)
         
-        # Check file size after reading
-        file_size_mb = len(image_bytes) / (1024 * 1024)
+        # Check file size
         if file_size_mb > MAX_SIZE_MB:
             return jsonify({
                 "error": f"File exceeds max size of {MAX_SIZE_MB}MB",
@@ -813,14 +866,20 @@ def handle_upload():
         
         # Process the image
         try:
-            # Open image
-            image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+            # Open image from file
+            image = Image.open(temp_path).convert("RGB")
             
             # Auto-rotate based on EXIF data
             image = ImageOps.exif_transpose(image)
             
+            # Get original dimensions
+            original_width, original_height = image.size
+            
             # Resize to max resolution while maintaining aspect ratio
             image.thumbnail(MAX_RESOLUTION)
+            
+            # Get new dimensions
+            new_width, new_height = image.size
             
             # Run image processing
             text_data = extract_text(image)
@@ -832,9 +891,13 @@ def handle_upload():
             # Add image metadata
             structured["metadata"].update({
                 "filename": file.filename,
-                "size": len(image_bytes),
-                "original_size": len(image_bytes),
-                "processed_size": image.width * image.height * 3  # Approximate size after processing
+                "size": file_size,
+                "width": new_width,
+                "height": new_height,
+                "original_width": original_width,
+                "original_height": original_height,
+                "original_size": file_size,
+                "processed_size": new_width * new_height * 3  # Approximate size after processing
             })
             
             return jsonify(structured)
@@ -852,3 +915,11 @@ def handle_upload():
             "error": "Upload failed",
             "detail": str(e)
         }), 500
+        
+    finally:
+        # Clean up temp file
+        if temp_path and os.path.exists(temp_path):
+            try:
+                os.remove(temp_path)
+            except:
+                pass
