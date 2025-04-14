@@ -1,0 +1,15 @@
+[
+  {
+    "type": "TestError",
+    "message": "This is a test error to verify the error logging system",
+    "stack": "Test stack trace",
+    "source": "client",
+    "request": {
+      "ip": "127.0.0.1",
+      "user_agent": "curl/8.11.1",
+      "referrer": "Unknown",
+      "endpoint": "/log-client-error"
+    },
+    "timestamp": "2025-04-14T19:26:49.144688"
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "total_errors": 1,
+  "client_errors": 1,
+  "server_errors": 0,
+  "last_error": {
+    "timestamp": "2025-04-14T19:26:49.144688",
+    "type": "TestError",
+    "message": "This is a test error to verify the error logging system"
+  },
+  "error_types": {
+    "TestError": 1
+  },
+  "error_endpoints": {
+    "/log-client-error": 1
+  }
+}
