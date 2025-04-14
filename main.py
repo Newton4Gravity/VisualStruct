@@ -529,15 +529,42 @@ def index():
                     // Calculate simulated progress based on file size
                     // For larger files, we'll take more time for each step
                     const fileSizeMB = file.size / (1024 * 1024);
-                    const totalSteps = fileSizeMB > 10 ? 8 : (fileSizeMB > 5 ? 6 : 4);
+                    
+                    // Adjust steps and timing based on file size
+                    let totalSteps, stepDuration;
+                    
+                    if (fileSizeMB > 20) {
+                        // Very large files (20MB+)
+                        totalSteps = 12;
+                        stepDuration = 2500;
+                    } else if (fileSizeMB > 10) {
+                        // Large files (10-20MB)
+                        totalSteps = 10;
+                        stepDuration = 2000;
+                    } else if (fileSizeMB > 5) {
+                        // Medium files (5-10MB)
+                        totalSteps = 8;
+                        stepDuration = 1500;
+                    } else {
+                        // Small files (<5MB)
+                        totalSteps = 6;
+                        stepDuration = 1000;
+                    }
+                    
+                    // Detailed progress steps with percentages
                     const simulatedProgressSteps = [
+                        { percent: 10, message: 'Starting upload... (10%)' },
                         { percent: 20, message: 'Uploading file... (20%)' },
+                        { percent: 30, message: 'File transfer in progress... (30%)' },
                         { percent: 40, message: 'File received. Checking format... (40%)' },
+                        { percent: 50, message: 'Validating image data... (50%)' },
                         { percent: 60, message: 'Processing image... (60%)' },
-                        { percent: 75, message: 'Analyzing content... (75%)' },
-                        { percent: 85, message: 'Detecting objects... (85%)' },
-                        { percent: 90, message: 'Extracting text... (90%)' },
-                        { percent: 95, message: 'Finalizing results... (95%)' },
+                        { percent: 70, message: 'Applying EXIF corrections... (70%)' },
+                        { percent: 75, message: 'Analyzing document structure... (75%)' },
+                        { percent: 80, message: 'Detecting document type... (80%)' },
+                        { percent: 85, message: 'Identifying objects in image... (85%)' },
+                        { percent: 90, message: 'Extracting text content... (90%)' },
+                        { percent: 95, message: 'Finalizing analysis results... (95%)' },
                         { percent: 98, message: 'Almost done... (98%)' }
                     ];
                     
@@ -557,7 +584,6 @@ def index():
                     };
                     
                     // Start the progress simulation
-                    const stepDuration = fileSizeMB > 10 ? 2000 : (fileSizeMB > 5 ? 1500 : 1000);
                     progressInterval = setInterval(updateProgress, stepDuration);
                     
                     // Perform the actual upload
@@ -829,8 +855,10 @@ def index():
 
 @app.route('/upload/', methods=['POST'])
 def handle_upload():
+    """Handle file upload and processing for image analysis"""
     temp_path = None
     try:
+        # Basic request validation
         if 'file' not in request.files:
             return jsonify({"error": "No file part"}), 400
             
@@ -839,56 +867,47 @@ def handle_upload():
         if file.filename == '':
             return jsonify({"error": "No file selected"}), 400
             
-        # Make safe filename
-        import os
-        from werkzeug.utils import secure_filename
-        
-        # Check file type
+        # File type validation
         file_type = file.content_type
         if not file_type.startswith('image/'):
             return jsonify({"error": "Please upload an image file"}), 400
         
-        # Save the file temporarily to avoid memory issues with large files
+        # Save to temporary file to avoid memory issues
         secure_name = secure_filename(file.filename)
-        temp_path = f'/tmp/{secure_name}'
+        temp_path = os.path.join('/tmp', secure_name)
         file.save(temp_path)
         
-        # Get file size
+        # Size validation
         file_size = os.path.getsize(temp_path)
         file_size_mb = file_size / (1024 * 1024)
         
-        # Check file size
         if file_size_mb > MAX_SIZE_MB:
             return jsonify({
                 "error": f"File exceeds max size of {MAX_SIZE_MB}MB",
                 "detail": f"Your file is {file_size_mb:.2f}MB"
             }), 413
         
-        # Process the image
+        # Image processing
         try:
-            # Open image from file
+            # Open and preprocess image
             image = Image.open(temp_path).convert("RGB")
+            original_width, original_height = image.size
             
             # Auto-rotate based on EXIF data
             image = ImageOps.exif_transpose(image)
             
-            # Get original dimensions
-            original_width, original_height = image.size
-            
             # Resize to max resolution while maintaining aspect ratio
             image.thumbnail(MAX_RESOLUTION)
-            
-            # Get new dimensions
             new_width, new_height = image.size
             
-            # Run image processing
+            # Core processing
             text_data = extract_text(image)
             object_data = detect_objects(image)
             
-            # Format the results
+            # Format results
             structured = format_output(image, text_data, object_data)
             
-            # Add image metadata
+            # Add metadata
             structured["metadata"].update({
                 "filename": file.filename,
                 "size": file_size,
@@ -921,5 +940,6 @@ def handle_upload():
         if temp_path and os.path.exists(temp_path):
             try:
                 os.remove(temp_path)
-            except:
+            except Exception as e:
+                print(f"Warning: Failed to remove temp file {temp_path}: {str(e)}")
                 pass
