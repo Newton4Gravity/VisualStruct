@@ -1,1 +1,32 @@
-{"log": []}
+{
+  "log": [
+    {
+      "timestamp": "2025-04-14T17:26:36.032595Z",
+      "event": "Image classified as portrait with confidence 0.92"
+    },
+    {
+      "timestamp": "2025-04-14T17:26:42.985017Z",
+      "event": "Filtering UI text from screenshot"
+    },
+    {
+      "timestamp": "2025-04-14T17:26:42.986388Z",
+      "event": "OCR completed with 22 text regions detected"
+    },
+    {
+      "timestamp": "2025-04-14T17:26:46.545615Z",
+      "event": "Object detection completed with 8 objects found"
+    },
+    {
+      "timestamp": "2025-04-14T17:26:46.677689Z",
+      "event": "Scene description generated for portrait"
+    },
+    {
+      "timestamp": "2025-04-14T17:26:46.678122Z",
+      "event": "Summary generated successfully for portrait"
+    },
+    {
+      "timestamp": "2025-04-14T17:26:46.678459Z",
+      "event": "Response formatted successfully for portrait type"
+    }
+  ]
+}

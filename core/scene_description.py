@@ -51,24 +51,63 @@ def generate_scene_description(image_type, object_results):
         
         # Generate description based on image type
         if image_type == "portrait":
+            # More reliable person count calculation
+            # When both face and person detections exist, we need to be more conservative
             face_count = object_types.get("face", 0)
             person_count = object_types.get("person", 0)
+            
+            # For portraits: validate face detections by checking size and position
+            if face_count > 1:
+                # Get face detections
+                face_detections = [obj for obj in detected_objects if obj.get("type") == "face"]
+                
+                # Filter out likely false detections by requiring minimum confidence
+                valid_faces = [face for face in face_detections if face.get("confidence", 0) > 0.6]
+                
+                # Count faces that appear to be the primary subject (larger, centered)
+                large_centered_faces = 0
+                for face in valid_faces:
+                    # Check if the face is reasonably large and centered
+                    bbox = face.get("bbox", [0, 0, 0, 0])
+                    if len(bbox) == 4:
+                        width = bbox[2] - bbox[0]
+                        height = bbox[3] - bbox[1]
+                        center_x = bbox[0] + width/2
+                        center_y = bbox[1] + height/2
+                        
+                        # Face must be at least 5% of image area and near center
+                        if width * height > 0.05 and \
+                           center_x > 0.25 and center_x < 0.75 and \
+                           center_y > 0.25 and center_y < 0.75:
+                            large_centered_faces += 1
+                
+                # Update face count based on validation
+                if large_centered_faces > 0:
+                    face_count = large_centered_faces
             
             # Check for facial attributes
             has_glasses = any(obj.get("attributes", {}).get("glasses", False) for obj in detected_objects if obj.get("type") == "face")
             
-            if face_count > 0 and person_count > 0:
-                description = f"A portrait of {face_count} {'person' if face_count == 1 else 'people'}"
+            # For single-person portraits, ensure we don't over-count
+            if (face_count == 1 or person_count == 1):
+                # If either is 1, it's most likely a single person portrait
+                description = "A portrait of one person"
                 if has_glasses:
                     description += " wearing glasses"
                 description += "."
-            elif face_count > 0:
-                description = f"A portrait showing {face_count} {'face' if face_count == 1 else 'faces'}"
+            elif face_count > 1 and person_count > 0:
+                # Multiple faces detected - be conservative in description
+                description = f"A portrait showing {face_count} people"
+                if has_glasses:
+                    description += ", some wearing glasses"
+                description += "."
+            elif face_count > 1:
+                description = f"A portrait showing {face_count} faces"
                 if has_glasses:
                     description += " with glasses"
                 description += "."
-            elif person_count > 0:
-                description = f"A portrait containing {person_count} {'person' if person_count == 1 else 'people'}."
+            elif person_count > 1:
+                description = f"A portrait containing {person_count} people."
             else:
                 description = "A portrait-style image."
                 

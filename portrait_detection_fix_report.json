@@ -1,0 +1,51 @@
+{
+  "issue": "Portrait Analysis Improvement",
+  "date": "April 14, 2025",
+  "problem_description": "The system incorrectly detected 7 faces in a portrait image that contained only one person, leading to an inaccurate description",
+  "analysis": {
+    "findings": [
+      "The Haar Cascade face detector was producing false positives due to over-sensitive parameters",
+      "The scene description generator was using raw face count without validation",
+      "No filtering was applied for face detection confidence",
+      "No spatial validation was performed on face detections"
+    ],
+    "affected_components": [
+      "core/classifier.py - Face detection algorithm",
+      "core/scene_description.py - Portrait description generation"
+    ]
+  },
+  "solutions_implemented": [
+    {
+      "component": "Face Detection Parameters",
+      "file": "core/classifier.py",
+      "changes": [
+        "Increased scale factor from 1.1 to 1.3 to require more defined facial features",
+        "Increased minNeighbors from 5 to 8 to require more consensus for face detection",
+        "Added minimum face size requirement of 30x30 pixels to filter out small false detections"
+      ],
+      "explanation": "These changes make the face detector more conservative, reducing false positives by requiring stronger evidence of faces"
+    },
+    {
+      "component": "Portrait Description",
+      "file": "core/scene_description.py",
+      "changes": [
+        "Added validation of face detections based on size, position, and confidence",
+        "Improved single-person portrait detection logic",
+        "Added special handling for cases with conflicting face/person counts",
+        "Prioritized more conservative people counting"
+      ],
+      "explanation": "These improvements help filter out false face detections and produce more accurate portrait descriptions"
+    }
+  ],
+  "benefits": [
+    "More accurate face detection in portraits",
+    "Reduced false positives in person counting",
+    "More reliable image descriptions that match the actual content",
+    "Better handling of single-person portraits"
+  ],
+  "next_steps": [
+    "Consider implementing a more modern face detection algorithm like MTCNN or a CNN-based approach",
+    "Add face embedding comparison to identify unique faces vs. duplicates",
+    "Improve position-based filtering for multi-face detection"
+  ]
+}
