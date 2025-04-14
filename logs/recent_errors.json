@@ -1,0 +1,25 @@
+{
+  "errors": [
+    {
+      "type": "js",
+      "message": "Uncaught SyntaxError: Invalid or unexpected token",
+      "timestamp": "2025-04-14T23:57:51.391509",
+      "source_file": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+      "details": {
+        "url": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+        "line": 897
+      },
+      "stack": "SyntaxError: Invalid or unexpected token"
+    },
+    {
+      "type": "js",
+      "message": "SyntaxError: Unexpected EOF",
+      "timestamp": "2025-04-14T23:57:56.526865",
+      "source_file": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+      "details": {
+        "url": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+        "line": 897
+      }
+    }
+  ]
+}

@@ -18,7 +18,7 @@ logger = logging.getLogger('main')
 from api.routes import format_output, extract_text, detect_objects
 
 # Import error logger for structured error logging
-from error_logger import app_logger, log_js_error, log_error
+from error_logger import app_logger, log_js_error, log_error, get_recent_errors
 
 app = Flask(__name__)
 
@@ -32,6 +32,70 @@ def index():
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>VisualStruct HD</title>
         <link href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css" rel="stylesheet">
+        <script>
+            // Global error handler to catch and log JavaScript errors
+            window.onerror = function(message, source, lineno, colno, error) {
+                try {
+                    // Create error payload
+                    const errorData = {
+                        message: message || 'Unknown error',
+                        url: source,
+                        line: lineno,
+                        column: colno,
+                        stack: error && error.stack ? error.stack : null,
+                        userAgent: navigator.userAgent,
+                        timestamp: new Date().toISOString()
+                    };
+                    
+                    // Log to console
+                    console.error('JavaScript error:', errorData);
+                    
+                    // Send to server log endpoint
+                    fetch('/log/js-error', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify(errorData)
+                    }).catch(err => {
+                        console.error('Failed to log error to server:', err);
+                    });
+                    
+                    // Don't prevent default error handling
+                    return false;
+                } catch (e) {
+                    // Make sure our error handler doesn't cause more errors
+                    console.error('Error in error handler:', e);
+                    return false;
+                }
+            };
+            
+            // Also capture promise rejections
+            window.addEventListener('unhandledrejection', function(event) {
+                try {
+                    const errorData = {
+                        message: event.reason ? (event.reason.message || 'Unhandled Promise rejection') : 'Unhandled Promise rejection',
+                        stack: event.reason && event.reason.stack ? event.reason.stack : null,
+                        userAgent: navigator.userAgent,
+                        timestamp: new Date().toISOString()
+                    };
+                    
+                    console.error('Unhandled Promise rejection:', errorData);
+                    
+                    fetch('/log/js-error', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify(errorData)
+                    }).catch(err => {
+                        console.error('Failed to log promise rejection to server:', err);
+                    });
+                } catch (e) {
+                    console.error('Error handling promise rejection:', e);
+                }
+            });
+        </script>
         <style>
             :root {
                 --primary-color: #3a86ff;
