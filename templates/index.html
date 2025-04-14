@@ -288,19 +288,19 @@
                                     <div class="d-flex justify-content-between align-items-center mb-3">
                                         <h5 class="content-header mb-0">Raw JSON Data</h5>
                                         <div class="btn-group">
-                                            <button class="btn btn-sm btn-outline-secondary" id="copy-data-btn">
+                                            <button class="btn btn-sm btn-primary" id="copy-data-btn">
                                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-clipboard" viewBox="0 0 16 16">
                                                     <path d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1v-1z"/>
                                                     <path d="M9.5 1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-1a.5.5 0 0 1 .5-.5h3zm-3-1A1.5 1.5 0 0 0 5 1.5v1A1.5 1.5 0 0 0 6.5 4h3A1.5 1.5 0 0 0 11 2.5v-1A1.5 1.5 0 0 0 9.5 0h-3z"/>
                                                 </svg>
-                                                Copy
+                                                Copy JSON
                                             </button>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+                                            <button type="button" class="btn btn-sm btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
                                                 <span class="visually-hidden">Toggle Dropdown</span>
                                             </button>
                                             <ul class="dropdown-menu dropdown-menu-end">
                                                 <li><h6 class="dropdown-header">Download As</h6></li>
-                                                <li><a class="dropdown-item" href="#" id="export-json">JSON</a></li>
+                                                <li><a class="dropdown-item active" href="#" id="export-json">JSON</a></li>
                                                 <li><a class="dropdown-item" href="#" id="export-xml">XML</a></li>
                                                 <li><a class="dropdown-item" href="#" id="export-text">Text</a></li>
                                             </ul>
@@ -320,7 +320,7 @@
 
         <footer class="pt-3 mt-4 text-center border-top text-muted">
             <div>
-                <a href="/dalle/" class="btn btn-sm btn-outline-primary mb-2">Try DALL-E Prompt Generator</a>
+                <a href="#" id="try-dalle-btn" class="btn btn-sm btn-outline-primary mb-2">Try DALL-E Prompt Generator</a>
             </div>
             <small>VisualStruct &copy; 2025 - Powered by DeepSeek-style vision-language analysis</small>
         </footer>
@@ -969,6 +969,44 @@
             });
         });
 
+        // DALL-E Prompt Generator Button
+        const tryDalleBtn = document.getElementById('try-dalle-btn');
+        if (tryDalleBtn) {
+            tryDalleBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                
+                // Check if we have analysis data
+                if (currentAnalysisData) {
+                    // First copy the data to clipboard
+                    const jsonText = JSON.stringify(currentAnalysisData, null, 2);
+                    navigator.clipboard.writeText(jsonText)
+                        .then(() => {
+                            // Show success indicator
+                            const originalText = tryDalleBtn.innerHTML;
+                            tryDalleBtn.innerHTML = `
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-check" viewBox="0 0 16 16">
+                                    <path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/>
+                                </svg>
+                                Data Copied! Redirecting...
+                            `;
+                            
+                            // After a short delay, redirect to DALL-E page
+                            setTimeout(() => {
+                                window.location.href = '/dalle/';
+                            }, 1000);
+                        })
+                        .catch(err => {
+                            console.error('Failed to copy data:', err);
+                            // Just redirect if copying fails
+                            window.location.href = '/dalle/';
+                        });
+                } else {
+                    // No data to copy, just redirect
+                    window.location.href = '/dalle/';
+                }
+            });
+        }
+        
         // Mobile Navigation
         document.addEventListener('DOMContentLoaded', function() {
             // Handle mobile upload button click
