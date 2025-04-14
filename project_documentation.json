@@ -1,0 +1,201 @@
+{
+  "project_name": "VisualStruct",
+  "description": "A sophisticated vision-language backend for structured image and document analysis, with an integrated open-source DALL-E prompt generator.",
+  "key_technologies": [
+    "Python backend",
+    "Advanced image processing",
+    "AI-powered document analysis",
+    "DALL-E prompt generation without API keys",
+    "Flexible file handling with enhanced upload capabilities"
+  ],
+  "recent_changes": {
+    "error_logging_simplification": {
+      "description": "Replaced complex developer portal with a simple file-based error logging system",
+      "changes": [
+        {
+          "file": "simple_error_logger.py",
+          "action": "created",
+          "purpose": "Provides a minimal, straightforward way to log errors to a file",
+          "key_functions": [
+            "log_error() - Logs an error to the error log file with timestamp and context",
+            "get_errors() - Retrieves the most recent errors from the log file",
+            "clear_errors() - Clears all errors from the log file"
+          ]
+        },
+        {
+          "file": "main.py",
+          "action": "modified",
+          "changes": [
+            "Removed dependency on complex error_logger module with dev_key authentication",
+            "Updated error handling to use simplified log_error function",
+            "Added /internal/error-logs route to view errors (hidden from navigation)",
+            "Added /api/error-logs endpoint to get errors as JSON",
+            "Added /clear-error-logs endpoint to clear the error log file"
+          ]
+        },
+        {
+          "file": "templates/error_logs.html",
+          "action": "created",
+          "purpose": "Provides a clean, user-friendly interface for viewing and managing error logs",
+          "features": [
+            "Displays error logs with timestamps and stack traces",
+            "Provides buttons to refresh and clear logs",
+            "Includes an auto-refresh toggle for real-time monitoring",
+            "Hidden from main navigation for security"
+          ]
+        }
+      ]
+    }
+  },
+  "folder_structure": {
+    "api": "Contains API-related code, including routes for the API endpoints",
+    "core": "Core functionality of VisualStruct, including image processing, classification, and analysis",
+    "logs": "Directory for storing log files, including error logs",
+    "prompts": "Contains prompt templates for DALL-E prompt generation",
+    "saved_analyses": "Directory for storing saved analysis results",
+    "saved_images": "Directory for storing saved images",
+    "static": "Static assets like JavaScript, CSS, and images",
+    "templates": "HTML templates for the web interface",
+    "uploads": "Temporary storage for uploaded files"
+  },
+  "key_files": {
+    "main.py": {
+      "description": "Main application entry point, contains Flask routes and initialization",
+      "key_functions": [
+        "handle_upload() - Processes uploaded images with HD features",
+        "save_analysis() - Saves analysis results to a JSON file",
+        "get_analyses() - Retrieves a list of saved analyses",
+        "export_analysis() - Exports analysis in different formats (JSON, XML, text)"
+      ]
+    },
+    "simple_error_logger.py": {
+      "description": "Simple error logging system that writes errors to a JSON file",
+      "implementation_details": "Creates a logs directory automatically, logs errors with timestamp and context, provides functions to retrieve and clear logs"
+    },
+    "image_handler.py": {
+      "description": "Handles image processing tasks",
+      "key_functions": [
+        "resize_image() - Resizes images while preserving aspect ratio",
+        "convert_to_jpg() - Converts images to JPG format",
+        "get_image_metadata() - Extracts metadata from images"
+      ]
+    },
+    "core/hd_processor.py": {
+      "description": "Processes images with HD features",
+      "implementation_details": "Handles images up to 30MB, auto-rotates based on EXIF data, resizes to max 2048x2048"
+    },
+    "core/classifier.py": {
+      "description": "Classifies images as documents, portraits, or scenes",
+      "implementation_details": "Uses image features and content to determine the most likely image type"
+    },
+    "core/ocr.py": {
+      "description": "Performs OCR on images to extract text",
+      "implementation_details": "Filters UI text from screenshots, handles different languages and text orientations"
+    },
+    "dalle_prompt_api.py": {
+      "description": "API for generating DALL-E prompts",
+      "implementation_details": "Open-source alternative to DALL-E API, generates prompts based on image analysis"
+    }
+  },
+  "UI_components": {
+    "landing.html": "Landing page introducing VisualStruct",
+    "index.html": "Main application interface for uploading and analyzing images",
+    "dashboard.html": "Dashboard for viewing and managing saved analyses",
+    "error_logs.html": "Internal page for viewing and managing error logs"
+  },
+  "API_endpoints": {
+    "/upload/": {
+      "method": "POST",
+      "description": "Uploads and processes an image",
+      "returns": "Structured analysis data in JSON format"
+    },
+    "/save-analysis": {
+      "method": "POST",
+      "description": "Saves analysis results to a file",
+      "returns": "Success message and analysis ID"
+    },
+    "/get-analyses": {
+      "method": "GET",
+      "description": "Gets a list of all saved analyses",
+      "returns": "Array of analysis metadata"
+    },
+    "/get-analysis/<analysis_id>": {
+      "method": "GET",
+      "description": "Gets a specific saved analysis",
+      "returns": "Complete analysis data for the specified ID"
+    },
+    "/export-analysis/<analysis_id>/<format>": {
+      "method": "GET",
+      "description": "Exports analysis in different formats",
+      "formats": ["json", "xml", "text"],
+      "returns": "Formatted analysis data with appropriate MIME type"
+    },
+    "/api/error-logs": {
+      "method": "GET",
+      "description": "Gets error logs as JSON",
+      "returns": "Array of error objects with timestamps and context",
+      "note": "Internal endpoint, not part of public API"
+    },
+    "/clear-error-logs": {
+      "method": "POST",
+      "description": "Clears all error logs",
+      "returns": "Success message",
+      "note": "Internal endpoint, not part of public API"
+    }
+  },
+  "features": {
+    "HD_processing": {
+      "description": "Handles high-resolution images up to 30MB",
+      "implementation": "Automatically resizes images to 2048x2048 while preserving aspect ratio",
+      "benefits": "Allows for more detailed text extraction and object detection"
+    },
+    "image_classification": {
+      "description": "Classifies images as documents, portraits, or scenes",
+      "implementation": "Uses image features and content to determine the most likely image type",
+      "benefits": "Tailors analysis approach based on image type"
+    },
+    "OCR": {
+      "description": "Extracts text from images",
+      "implementation": "Uses pytesseract with special handling for screenshots and documents",
+      "benefits": "Enables analysis of text content in documents and images"
+    },
+    "object_detection": {
+      "description": "Detects objects in images",
+      "implementation": "Uses pre-trained models to identify common objects",
+      "benefits": "Provides visual content understanding beyond text"
+    },
+    "DALL-E_prompt_generation": {
+      "description": "Generates prompts for DALL-E or other text-to-image models",
+      "implementation": "Analyzes image content and generates context-appropriate prompts",
+      "benefits": "Enables creative applications without requiring API keys"
+    },
+    "error_logging": {
+      "description": "Logs errors to a file for troubleshooting",
+      "implementation": "Simple file-based system that records errors with context and stack traces",
+      "benefits": "Simplifies debugging and error tracking"
+    }
+  },
+  "dependencies": {
+    "python_packages": [
+      "api",
+      "email-validator",
+      "fastapi",
+      "flask",
+      "flask-login",
+      "flask-sqlalchemy",
+      "flask-wtf",
+      "gunicorn",
+      "imageio",
+      "jinja2",
+      "numpy",
+      "openai",
+      "opencv-python",
+      "paddleocr",
+      "pillow",
+      "psycopg2-binary",
+      "pytesseract",
+      "python-multipart",
+      "uvicorn"
+    ]
+  }
+}

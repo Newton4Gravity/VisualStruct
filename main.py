@@ -74,9 +74,9 @@ def dev_portal():
     """Simple developer portal"""
     return render_template('dev_portal.html')
     
-@app.route('/error-logs')
+@app.route('/internal/error-logs')
 def view_error_logs():
-    """Simple page to view error logs"""
+    """Internal page to view error logs - not shown in navigation"""
     return render_template('error_logs.html')
     
 @app.route('/api/error-logs')
