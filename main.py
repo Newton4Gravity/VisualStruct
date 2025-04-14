@@ -103,19 +103,58 @@ def handle_upload():
             image.thumbnail(MAX_RESOLUTION)
             
             # Run image processing
-            text_data = extract_text(image)
-            object_data = detect_objects(image)
+            try:
+                text_data = extract_text(image)
+            except Exception as text_error:
+                print(f"Text extraction error: {str(text_error)}")
+                # Provide fallback text data structure
+                text_data = {"detected_text": [], "text_summary": ""}
+                
+            try:
+                object_data = detect_objects(image)
+            except Exception as object_error:
+                print(f"Object detection error: {str(object_error)}")
+                # Provide fallback object data structure
+                object_data = {"detected_objects": [], "count": 0, "image_type": "scene"}
             
             # Format the results
-            structured = format_output(image, text_data, object_data)
+            try:
+                structured = format_output(image, text_data, object_data)
+            except Exception as format_error:
+                print(f"Formatting error: {str(format_error)}")
+                # Create basic structure if formatting fails
+                structured = {
+                    "metadata": {
+                        "width": image.width,
+                        "height": image.height,
+                        "format": getattr(image, "format", "JPEG")
+                    },
+                    "summary": {
+                        "description": "Processed image",
+                        "is_text_heavy": bool(text_data.get("detected_text")),
+                        "is_visual_heavy": bool(object_data.get("count", 0) > 0)
+                    },
+                    "text_content": text_data,
+                    "visual_content": object_data
+                }
             
             # Add image metadata
-            structured["metadata"].update({
-                "filename": file.filename,
-                "size": len(image_bytes),
-                "original_size": len(image_bytes),
-                "processed_size": image.width * image.height * 3  # Approximate size after processing
-            })
+            if isinstance(structured.get("metadata"), dict):
+                structured["metadata"].update({
+                    "filename": file.filename,
+                    "size": len(image_bytes),
+                    "original_size": len(image_bytes),
+                    "processed_size": image.width * image.height * 3  # Approximate size after processing
+                })
+            else:
+                # If metadata is not a dict, create one
+                structured["metadata"] = {
+                    "filename": file.filename,
+                    "size": len(image_bytes),
+                    "width": image.width,
+                    "height": image.height,
+                    "format": getattr(image, "format", "JPEG")
+                }
             
             return jsonify(structured)
             
