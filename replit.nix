@@ -1,5 +1,6 @@
 {pkgs}: {
   deps = [
+    pkgs.unzip
     pkgs.tesseract
     pkgs.libGLU
     pkgs.libGL

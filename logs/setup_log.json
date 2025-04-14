@@ -163,6 +163,54 @@
     {
       "timestamp": "2025-04-14T16:50:26.035060Z",
       "event": "App initialized"
+    },
+    {
+      "timestamp": "2025-04-14T16:51:41.923518Z",
+      "event": "Detected screenshot from mobile device"
+    },
+    {
+      "timestamp": "2025-04-14T16:51:41.924024Z",
+      "event": "Starting image classification"
+    },
+    {
+      "timestamp": "2025-04-14T16:51:42.198178Z",
+      "event": "Image classified as scene with confidence 0.70"
+    },
+    {
+      "timestamp": "2025-04-14T16:51:42.204764Z",
+      "event": "Image classified as: scene"
+    },
+    {
+      "timestamp": "2025-04-14T16:51:42.205189Z",
+      "event": "Skipping OCR for scene"
+    },
+    {
+      "timestamp": "2025-04-14T16:51:42.205603Z",
+      "event": "Starting object detection for scene"
+    },
+    {
+      "timestamp": "2025-04-14T16:51:42.217629Z",
+      "event": "Object detection completed with 3 objects found"
+    },
+    {
+      "timestamp": "2025-04-14T16:51:42.218198Z",
+      "event": "Object detection completed"
+    },
+    {
+      "timestamp": "2025-04-14T16:51:42.218638Z",
+      "event": "Scene description generated for scene"
+    },
+    {
+      "timestamp": "2025-04-14T16:51:42.219040Z",
+      "event": "Summary generated successfully for scene"
+    },
+    {
+      "timestamp": "2025-04-14T16:51:42.219489Z",
+      "event": "Response formatted successfully for scene type"
+    },
+    {
+      "timestamp": "2025-04-14T16:51:42.219879Z",
+      "event": "Image uploaded and processed successfully as scene"
     }
   ],
   "status": "running"

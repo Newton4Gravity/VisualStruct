@@ -1,64 +1,134 @@
-import flask
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, request, jsonify, render_template_string, Response
+import io
 import json
-import os
-from datetime import datetime
+from PIL import Image, ImageOps
+import asyncio
 
-# Ensure logs directory exists
-os.makedirs("logs", exist_ok=True)
+# Import only what we need
+from api.routes import MAX_RESOLUTION, MAX_SIZE_MB, format_output, extract_text, detect_objects
 
-# Initialize log file if it doesn't exist
-if not os.path.exists("logs/setup_log.json"):
-    with open("logs/setup_log.json", "w") as file:
-        json.dump({"log": [], "status": "initialized"}, file, indent=2)
+app = Flask(__name__)
 
-def log_event(event: str):
-    """
-    Log an event to the setup_log.json file
-    
-    Args:
-        event (str): The event to log
-    """
+@app.route('/')
+def index():
+    return '''
+    <html>
+        <head>
+            <title>VisualStruct HD</title>
+            <style>
+                body {
+                    font-family: Arial, sans-serif;
+                    max-width: 800px;
+                    margin: 0 auto;
+                    padding: 20px;
+                }
+                h1 {
+                    color: #333;
+                }
+                .upload-form {
+                    margin: 20px 0;
+                    padding: 20px;
+                    border: 1px solid #ddd;
+                    border-radius: 5px;
+                }
+                .info {
+                    background-color: #f8f8f8;
+                    padding: 15px;
+                    border-left: 4px solid #2196F3;
+                    margin-bottom: 20px;
+                }
+                .button {
+                    background-color: #4CAF50;
+                    border: none;
+                    color: white;
+                    padding: 10px 20px;
+                    text-align: center;
+                    text-decoration: none;
+                    display: inline-block;
+                    font-size: 16px;
+                    margin: 10px 2px;
+                    cursor: pointer;
+                    border-radius: 4px;
+                }
+            </style>
+        </head>
+        <body>
+            <h1>VisualStruct HD</h1>
+            <div class="info">
+                <p>This is the HD version of VisualStruct that supports high-quality images up to 30MB.</p>
+                <p>It automatically resizes images to 2048x2048 max resolution and fixes EXIF rotation.</p>
+            </div>
+            
+            <div class="upload-form">
+                <h2>Upload Image</h2>
+                <form action="/upload/" method="post" enctype="multipart/form-data">
+                    <input type="file" name="file" accept="image/*">
+                    <button type="submit" class="button">Analyze Image</button>
+                </form>
+            </div>
+        </body>
+    </html>
+    '''
+
+@app.route('/upload/', methods=['POST'])
+def handle_upload():
     try:
-        with open("logs/setup_log.json", "r+") as file:
-            data = json.load(file)
-            data["log"].append({
-                "timestamp": datetime.utcnow().isoformat() + "Z",
-                "event": event
+        if 'file' not in request.files:
+            return jsonify({"error": "No file part"}), 400
+            
+        file = request.files['file']
+        
+        if file.filename == '':
+            return jsonify({"error": "No file selected"}), 400
+            
+        # Read file into memory
+        image_bytes = file.read()
+        
+        # Check file size
+        if len(image_bytes) > MAX_SIZE_MB * 1024 * 1024:
+            return jsonify({
+                "error": f"File exceeds max size of {MAX_SIZE_MB}MB",
+                "detail": f"Your file is {len(image_bytes) / (1024*1024):.2f}MB"
+            }), 413
+        
+        # Process the image
+        try:
+            # Open image
+            image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+            
+            # Auto-rotate based on EXIF data
+            image = ImageOps.exif_transpose(image)
+            
+            # Resize to max resolution while maintaining aspect ratio
+            image.thumbnail(MAX_RESOLUTION)
+            
+            # Run image processing
+            text_data = extract_text(image)
+            object_data = detect_objects(image)
+            
+            # Format the results
+            structured = format_output(image, text_data, object_data)
+            
+            # Add image metadata
+            structured["metadata"].update({
+                "filename": file.filename,
+                "size": len(image_bytes),
+                "original_size": len(image_bytes),
+                "processed_size": image.width * image.height * 3  # Approximate size after processing
             })
-            file.seek(0)
-            json.dump(data, file, indent=2)
-            file.truncate()
+            
+            return jsonify(structured)
+            
+        except Exception as e:
+            print(f"Image processing error: {str(e)}")
+            return jsonify({
+                "error": "Image processing failed",
+                "detail": str(e)
+            }), 500
+            
     except Exception as e:
-        print(f"Error logging event: {e}")
-
-# Create Flask app
-app = Flask(__name__, template_folder="templates")
-
-# Define setup_routes function to avoid the import error
-def setup_routes(app):
-    # Import the actual setup_routes function
-    from api.routes import setup_routes as api_setup_routes
-    # Call the imported function
-    api_setup_routes(app)
-
-# Setup routes
-setup_routes(app)
-
-# Log app initialization
-log_event("App initialized")
-
-# Update status to running
-try:
-    with open("logs/setup_log.json", "r+") as file:
-        data = json.load(file)
-        data["status"] = "running"
-        file.seek(0)
-        json.dump(data, file, indent=2)
-        file.truncate()
-except Exception as e:
-    print(f"Error updating status: {e}")
-
-if __name__ == "__main__":
-    log_event("Server started")
-    app.run(host="0.0.0.0", port=5000, debug=True)
+        print(f"Upload error: {str(e)}")
+        return jsonify({
+            "error": "Upload failed",
+            "detail": str(e)
+        }), 500
