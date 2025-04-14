@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify, render_template, Response
+from flask import Flask, request, jsonify, render_template, Response, send_from_directory
 import io
 import json
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -7,6 +7,12 @@ import traceback
 from datetime import datetime
 import tempfile
 import uuid
+import logging
+
+# Configure logging
+logging.basicConfig(level=logging.INFO, 
+                    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger('VisualStruct')
 
 # Import the HD processor module
 from core.hd_processor import process_image_hd, MAX_SIZE_MB, MAX_RESOLUTION
@@ -16,18 +22,31 @@ from core.formatter import format_response
 from core.classifier import classify_image
 from core.screenshot_detector import is_likely_screenshot
 
+# Import error logging module
+from error_logger import setup_error_logging_routes, log_server_error
+
 app = Flask(__name__)
 
 # Create directories for storing saved analyses and images
 SAVED_ANALYSES_DIR = "saved_analyses"
 SAVED_IMAGES_DIR = "saved_images"
+LOGS_DIR = "logs"
 os.makedirs(SAVED_ANALYSES_DIR, exist_ok=True)
 os.makedirs(SAVED_IMAGES_DIR, exist_ok=True)
+os.makedirs(LOGS_DIR, exist_ok=True)
 
 # Import the DALL-E Prompt Generator app
 import dalle_prompt_api
 # Register the Blueprint with a URL prefix
 app.register_blueprint(dalle_prompt_api.app, url_prefix='/dalle')
+
+# Setup error logging routes
+setup_error_logging_routes(app)
+
+# Serve static files
+@app.route('/static/<path:filename>')
+def serve_static(filename):
+    return send_from_directory('static', filename)
 
 @app.route('/')
 def index():
