@@ -195,7 +195,7 @@ def prompt_generator_ui():
                 spinner.style.display = 'inline-block';
                 submitBtn.disabled = true;
                 
-                fetch('/generate_prompt', {
+                fetch('/dalle/generate_prompt', {
                     method: 'POST',
                     body: formData
                 })
@@ -306,7 +306,7 @@ def generate_prompt():
         
         return jsonify({
             "prompt": prompt,
-            "image_url": f"/preview/{os.path.basename(preview_image_path)}",
+            "image_url": f"/dalle/preview/{os.path.basename(preview_image_path)}",
             "metadata": metadata
         })
         
