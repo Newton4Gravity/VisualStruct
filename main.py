@@ -6,6 +6,7 @@ import os
 import traceback
 from datetime import datetime
 import tempfile
+import uuid
 
 # Import the HD processor module
 from core.hd_processor import process_image_hd, MAX_SIZE_MB, MAX_RESOLUTION
@@ -17,6 +18,12 @@ from core.screenshot_detector import is_likely_screenshot
 
 app = Flask(__name__)
 
+# Create directories for storing saved analyses and images
+SAVED_ANALYSES_DIR = "saved_analyses"
+SAVED_IMAGES_DIR = "saved_images"
+os.makedirs(SAVED_ANALYSES_DIR, exist_ok=True)
+os.makedirs(SAVED_IMAGES_DIR, exist_ok=True)
+
 # Import the DALL-E Prompt Generator app
 import dalle_prompt_api
 # Register the Blueprint with a URL prefix
@@ -24,7 +31,15 @@ app.register_blueprint(dalle_prompt_api.app, url_prefix='/dalle')
 
 @app.route('/')
 def index():
+    return render_template('landing.html')
+
+@app.route('/app')
+def app_index():
     return render_template('index.html')
+    
+@app.route('/dashboard')
+def dashboard():
+    return render_template('dashboard.html')
 
 @app.route('/upload/', methods=['POST'])
 def handle_upload():
@@ -99,6 +114,10 @@ def handle_upload():
                 # Create the final structured response
                 structured_data = format_response(image_metadata, text_results, object_results)
                 
+                # Add a unique ID to the data for potential saving
+                analysis_id = str(uuid.uuid4())
+                structured_data["analysis_id"] = analysis_id
+                
                 # Clean up temporary file
                 os.unlink(temp_file_path)
                 
@@ -136,3 +155,232 @@ def handle_upload():
             "error": "Upload failed",
             "detail": str(e)
         }), 500
+
+
+@app.route('/save-analysis', methods=['POST'])
+def save_analysis():
+    """Save analysis results to a JSON file in the saved_analyses directory"""
+    try:
+        data = request.json
+        
+        if not data:
+            return jsonify({"error": "No data provided"}), 400
+            
+        # Ensure we have an analysis ID
+        analysis_id = data.get('analysis_id')
+        if not analysis_id:
+            analysis_id = str(uuid.uuid4())
+            data['analysis_id'] = analysis_id
+            
+        # Add timestamp
+        data['saved_at'] = datetime.now().isoformat()
+        
+        # Save to file
+        file_path = os.path.join(SAVED_ANALYSES_DIR, f"{analysis_id}.json")
+        with open(file_path, 'w') as f:
+            json.dump(data, f, indent=2)
+            
+        return jsonify({
+            "success": True,
+            "message": "Analysis saved successfully",
+            "analysis_id": analysis_id
+        })
+        
+    except Exception as e:
+        print(f"Error saving analysis: {str(e)}")
+        return jsonify({"error": "Failed to save analysis", "detail": str(e)}), 500
+
+
+@app.route('/save-image', methods=['POST'])
+def save_image():
+    """Save the image that was analyzed"""
+    try:
+        if 'file' not in request.files:
+            return jsonify({"error": "No file part"}), 400
+            
+        file = request.files['file']
+        analysis_id = request.form.get('analysis_id')
+        
+        if file.filename == '':
+            return jsonify({"error": "No file selected"}), 400
+            
+        if not analysis_id:
+            return jsonify({"error": "No analysis ID provided"}), 400
+            
+        # Save the image
+        file_path = os.path.join(SAVED_IMAGES_DIR, f"{analysis_id}_{file.filename}")
+        file.save(file_path)
+        
+        return jsonify({
+            "success": True,
+            "message": "Image saved successfully",
+            "file_path": file_path
+        })
+        
+    except Exception as e:
+        print(f"Error saving image: {str(e)}")
+        return jsonify({"error": "Failed to save image", "detail": str(e)}), 500
+
+
+@app.route('/get-analyses', methods=['GET'])
+def get_analyses():
+    """Get a list of all saved analyses"""
+    try:
+        analyses = []
+        
+        for filename in os.listdir(SAVED_ANALYSES_DIR):
+            if filename.endswith('.json'):
+                file_path = os.path.join(SAVED_ANALYSES_DIR, filename)
+                with open(file_path, 'r') as f:
+                    analysis = json.load(f)
+                    # Extract key metadata for the list view
+                    analyses.append({
+                        "analysis_id": analysis.get("analysis_id"),
+                        "filename": analysis.get("metadata", {}).get("filename"),
+                        "document_type": analysis.get("metadata", {}).get("document_type"),
+                        "saved_at": analysis.get("saved_at"),
+                        "word_count": analysis.get("summary", {}).get("word_count", 0),
+                        "object_count": analysis.get("summary", {}).get("object_count", 0)
+                    })
+        
+        # Sort by saved_at in descending order (newest first)
+        analyses.sort(key=lambda x: x.get("saved_at", ""), reverse=True)
+        
+        return jsonify(analyses)
+        
+    except Exception as e:
+        print(f"Error retrieving analyses: {str(e)}")
+        return jsonify({"error": "Failed to retrieve analyses", "detail": str(e)}), 500
+
+
+@app.route('/get-analysis/<analysis_id>', methods=['GET'])
+def get_analysis(analysis_id):
+    """Get a specific saved analysis"""
+    try:
+        file_path = os.path.join(SAVED_ANALYSES_DIR, f"{analysis_id}.json")
+        
+        if not os.path.exists(file_path):
+            return jsonify({"error": "Analysis not found"}), 404
+            
+        with open(file_path, 'r') as f:
+            analysis = json.load(f)
+            
+        return jsonify(analysis)
+        
+    except Exception as e:
+        print(f"Error retrieving analysis: {str(e)}")
+        return jsonify({"error": "Failed to retrieve analysis", "detail": str(e)}), 500
+
+
+@app.route('/export-analysis/<analysis_id>/<format>', methods=['GET'])
+def export_analysis(analysis_id, format):
+    """Export analysis in different formats (json, xml, text)"""
+    try:
+        file_path = os.path.join(SAVED_ANALYSES_DIR, f"{analysis_id}.json")
+        
+        if not os.path.exists(file_path):
+            return jsonify({"error": "Analysis not found"}), 404
+            
+        with open(file_path, 'r') as f:
+            analysis = json.load(f)
+        
+        if format == 'json':
+            # Return the JSON file for download
+            return Response(
+                json.dumps(analysis, indent=2),
+                mimetype='application/json',
+                headers={
+                    'Content-Disposition': f'attachment;filename={analysis_id}.json'
+                }
+            )
+            
+        elif format == 'xml':
+            # Basic conversion to XML format (simplified)
+            xml_content = '<?xml version="1.0" encoding="UTF-8"?>\n'
+            xml_content += '<analysis>\n'
+            
+            # Add metadata
+            xml_content += '  <metadata>\n'
+            for key, value in analysis.get('metadata', {}).items():
+                xml_content += f'    <{key}>{value}</{key}>\n'
+            xml_content += '  </metadata>\n'
+            
+            # Add summary
+            xml_content += '  <summary>\n'
+            for key, value in analysis.get('summary', {}).items():
+                xml_content += f'    <{key}>{value}</{key}>\n'
+            xml_content += '  </summary>\n'
+            
+            # Add text content
+            xml_content += '  <text_content>\n'
+            for text_block in analysis.get('text_content', {}).get('detected_text', []):
+                xml_content += '    <text_block>\n'
+                xml_content += f'      <text>{text_block.get("text")}</text>\n'
+                xml_content += f'      <confidence>{text_block.get("confidence")}</confidence>\n'
+                xml_content += '    </text_block>\n'
+            xml_content += '  </text_content>\n'
+            
+            # Add visual content
+            xml_content += '  <visual_content>\n'
+            for obj in analysis.get('visual_content', {}).get('detected_objects', []):
+                xml_content += '    <object>\n'
+                xml_content += f'      <name>{obj.get("name")}</name>\n'
+                xml_content += f'      <confidence>{obj.get("confidence")}</confidence>\n'
+                xml_content += '    </object>\n'
+            xml_content += '  </visual_content>\n'
+            
+            xml_content += '</analysis>'
+            
+            return Response(
+                xml_content,
+                mimetype='application/xml',
+                headers={
+                    'Content-Disposition': f'attachment;filename={analysis_id}.xml'
+                }
+            )
+            
+        elif format == 'text':
+            # Convert to plain text format
+            text_content = f"Analysis ID: {analysis_id}\n\n"
+            
+            # Add metadata
+            text_content += "METADATA\n"
+            text_content += "========\n"
+            for key, value in analysis.get('metadata', {}).items():
+                text_content += f"{key}: {value}\n"
+            text_content += "\n"
+            
+            # Add summary
+            text_content += "SUMMARY\n"
+            text_content += "=======\n"
+            for key, value in analysis.get('summary', {}).items():
+                text_content += f"{key}: {value}\n"
+            text_content += "\n"
+            
+            # Add text content
+            text_content += "TEXT CONTENT\n"
+            text_content += "============\n"
+            for i, text_block in enumerate(analysis.get('text_content', {}).get('detected_text', []), 1):
+                text_content += f"{i}. {text_block.get('text')} (Confidence: {text_block.get('confidence')})\n"
+            text_content += "\n"
+            
+            # Add visual content
+            text_content += "VISUAL CONTENT\n"
+            text_content += "==============\n"
+            for i, obj in enumerate(analysis.get('visual_content', {}).get('detected_objects', []), 1):
+                text_content += f"{i}. {obj.get('name')} (Confidence: {obj.get('confidence')})\n"
+            
+            return Response(
+                text_content,
+                mimetype='text/plain',
+                headers={
+                    'Content-Disposition': f'attachment;filename={analysis_id}.txt'
+                }
+            )
+            
+        else:
+            return jsonify({"error": "Unsupported export format"}), 400
+            
+    except Exception as e:
+        print(f"Error exporting analysis: {str(e)}")
+        return jsonify({"error": "Failed to export analysis", "detail": str(e)}), 500

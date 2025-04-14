@@ -285,7 +285,27 @@
                                 
                                 <!-- Raw Data Tab -->
                                 <div class="tab-pane fade" id="raw" role="tabpanel" aria-labelledby="raw-tab">
-                                    <h5 class="content-header">Raw JSON Data</h5>
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <h5 class="content-header mb-0">Raw JSON Data</h5>
+                                        <div class="btn-group">
+                                            <button class="btn btn-sm btn-outline-secondary" id="copy-data-btn">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-clipboard" viewBox="0 0 16 16">
+                                                    <path d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1v-1z"/>
+                                                    <path d="M9.5 1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-1a.5.5 0 0 1 .5-.5h3zm-3-1A1.5 1.5 0 0 0 5 1.5v1A1.5 1.5 0 0 0 6.5 4h3A1.5 1.5 0 0 0 11 2.5v-1A1.5 1.5 0 0 0 9.5 0h-3z"/>
+                                                </svg>
+                                                Copy
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+                                                <span class="visually-hidden">Toggle Dropdown</span>
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-end">
+                                                <li><h6 class="dropdown-header">Download As</h6></li>
+                                                <li><a class="dropdown-item" href="#" id="export-json">JSON</a></li>
+                                                <li><a class="dropdown-item" href="#" id="export-xml">XML</a></li>
+                                                <li><a class="dropdown-item" href="#" id="export-text">Text</a></li>
+                                            </ul>
+                                        </div>
+                                    </div>
                                     <pre id="raw-data"></pre>
                                 </div>
                             </div>
@@ -826,6 +846,127 @@
                 
                 return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
             }
+            
+            // Copy and export functionality
+            const copyDataBtn = document.getElementById('copy-data-btn');
+            const exportJsonBtn = document.getElementById('export-json');
+            const exportXmlBtn = document.getElementById('export-xml');
+            const exportTextBtn = document.getElementById('export-text');
+            
+            // Current analysis data
+            let currentAnalysisData = null;
+            let currentAnalysisId = null;
+            
+            // Copy button functionality
+            copyDataBtn.addEventListener('click', function() {
+                if (currentAnalysisData) {
+                    const jsonText = JSON.stringify(currentAnalysisData, null, 2);
+                    navigator.clipboard.writeText(jsonText)
+                        .then(() => {
+                            // Show success indicator
+                            const originalText = copyDataBtn.innerHTML;
+                            copyDataBtn.innerHTML = `
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-check" viewBox="0 0 16 16">
+                                    <path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/>
+                                </svg>
+                                Copied!
+                            `;
+                            
+                            setTimeout(() => {
+                                copyDataBtn.innerHTML = originalText;
+                            }, 2000);
+                        })
+                        .catch(err => {
+                            console.error('Failed to copy: ', err);
+                            alert('Failed to copy data to clipboard');
+                        });
+                }
+            });
+            
+            // Generate a random ID for saving if none exists
+            function getAnalysisId() {
+                if (!currentAnalysisId) {
+                    currentAnalysisId = 'analysis_' + Math.random().toString(36).substring(2, 15);
+                }
+                return currentAnalysisId;
+            }
+            
+            // Save analysis to server and return a Promise with the analysis ID
+            function saveAnalysisIfNeeded() {
+                return new Promise((resolve, reject) => {
+                    if (!currentAnalysisData) {
+                        reject('No analysis data available');
+                        return;
+                    }
+                    
+                    // Try to save the analysis
+                    fetch('/save-analysis', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify(currentAnalysisData)
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.error) {
+                            throw new Error(data.error);
+                        }
+                        
+                        // Update the current analysis ID
+                        currentAnalysisId = data.analysis_id;
+                        resolve(currentAnalysisId);
+                    })
+                    .catch(error => {
+                        console.error('Error saving analysis:', error);
+                        // If saving fails, use local ID
+                        resolve(getAnalysisId());
+                    });
+                });
+            }
+            
+            // Export functionality
+            exportJsonBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                if (currentAnalysisData) {
+                    saveAnalysisIfNeeded()
+                        .then(analysisId => {
+                            window.location.href = `/export-analysis/${analysisId}/json`;
+                        })
+                        .catch(error => {
+                            console.error(error);
+                            alert('Unable to export: ' + error);
+                        });
+                }
+            });
+            
+            exportXmlBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                if (currentAnalysisData) {
+                    saveAnalysisIfNeeded()
+                        .then(analysisId => {
+                            window.location.href = `/export-analysis/${analysisId}/xml`;
+                        })
+                        .catch(error => {
+                            console.error(error);
+                            alert('Unable to export: ' + error);
+                        });
+                }
+            });
+            
+            exportTextBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                if (currentAnalysisData) {
+                    saveAnalysisIfNeeded()
+                        .then(analysisId => {
+                            window.location.href = `/export-analysis/${analysisId}/text`;
+                        })
+                        .catch(error => {
+                            console.error(error);
+                            alert('Unable to export: ' + error);
+                        });
+                }
+            });
         });
 
         // Mobile Navigation
