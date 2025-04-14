@@ -22,8 +22,8 @@ from core.formatter import format_response
 from core.classifier import classify_image
 from core.screenshot_detector import is_likely_screenshot
 
-# Import error logging module
-from error_logger import setup_error_logging_routes, log_server_error
+# Import simple error logging module
+from simple_error_logger import log_error
 
 app = Flask(__name__)
 
@@ -40,8 +40,17 @@ import dalle_prompt_api
 # Register the Blueprint with a URL prefix
 app.register_blueprint(dalle_prompt_api.app, url_prefix='/dalle')
 
-# Setup error logging routes
-setup_error_logging_routes(app)
+# Add a simple error handler for the application
+@app.errorhandler(500)
+def handle_500_error(e):
+    log_error(e, context={'type': '500_error'})
+    return jsonify({"error": "Server error", "message": str(e)}), 500
+
+# Add a 404 error handler
+@app.errorhandler(404)
+def handle_404_error(e):
+    log_error(e, context={'type': '404_error'})
+    return jsonify({"error": "Not found", "message": str(e)}), 404
 
 # Serve static files
 @app.route('/static/<path:filename>')
@@ -59,6 +68,33 @@ def app_index():
 @app.route('/dashboard')
 def dashboard():
     return render_template('dashboard.html')
+    
+@app.route('/dev')
+def dev_portal():
+    """Simple developer portal"""
+    return render_template('dev_portal.html')
+    
+@app.route('/error-logs')
+def view_error_logs():
+    """Simple page to view error logs"""
+    return render_template('error_logs.html')
+    
+@app.route('/api/error-logs')
+def get_error_logs():
+    """API endpoint to get error logs as JSON"""
+    from simple_error_logger import get_errors
+    errors = get_errors(limit=100)
+    return jsonify(errors)
+    
+@app.route('/clear-error-logs', methods=['POST'])
+def clear_error_logs():
+    """Clear all error logs"""
+    from simple_error_logger import clear_errors
+    success = clear_errors()
+    if success:
+        return jsonify({"success": True, "message": "Error logs cleared successfully"})
+    else:
+        return jsonify({"success": False, "error": "Failed to clear error logs"}), 500
 
 @app.route('/upload/', methods=['POST'])
 def handle_upload():
@@ -170,7 +206,7 @@ def handle_upload():
             
     except Exception as e:
         logger.error(f"Upload error: {str(e)}")
-        log_server_error(e, context={'route': '/upload/', 'action': 'handle_upload'})
+        log_error(e, context={'route': '/upload/', 'action': 'handle_upload'})
         return jsonify({
             "error": "Upload failed",
             "detail": str(e)
@@ -208,7 +244,7 @@ def save_analysis():
         
     except Exception as e:
         logger.error(f"Error saving analysis: {str(e)}")
-        log_server_error(e, context={'route': '/save-analysis', 'action': 'save_analysis'})
+        log_error(e, context={'route': '/save-analysis', 'action': 'save_analysis'})
         return jsonify({"error": "Failed to save analysis", "detail": str(e)}), 500
 
 
@@ -240,7 +276,7 @@ def save_image():
         
     except Exception as e:
         logger.error(f"Error saving image: {str(e)}")
-        log_server_error(e, context={'route': '/save-image', 'action': 'save_image'})
+        log_error(e, context={'route': '/save-image', 'action': 'save_image'})
         return jsonify({"error": "Failed to save image", "detail": str(e)}), 500
 
 
@@ -272,7 +308,7 @@ def get_analyses():
         
     except Exception as e:
         logger.error(f"Error retrieving analyses: {str(e)}")
-        log_server_error(e, context={'route': '/get-analyses', 'action': 'get_analyses'})
+        log_error(e, context={'route': '/get-analyses', 'action': 'get_analyses'})
         return jsonify({"error": "Failed to retrieve analyses", "detail": str(e)}), 500
 
 
@@ -292,7 +328,7 @@ def get_analysis(analysis_id):
         
     except Exception as e:
         logger.error(f"Error retrieving analysis: {str(e)}")
-        log_server_error(e, context={'route': '/get-analysis', 'analysis_id': analysis_id})
+        log_error(e, context={'route': '/get-analysis', 'analysis_id': analysis_id})
         return jsonify({"error": "Failed to retrieve analysis", "detail": str(e)}), 500
 
 
@@ -407,5 +443,5 @@ def export_analysis(analysis_id, format):
             
     except Exception as e:
         logger.error(f"Error exporting analysis: {str(e)}")
-        log_server_error(e, context={'route': '/export-analysis', 'analysis_id': analysis_id, 'format': format})
+        log_error(e, context={'route': '/export-analysis', 'analysis_id': analysis_id, 'format': format})
         return jsonify({"error": "Failed to export analysis", "detail": str(e)}), 500

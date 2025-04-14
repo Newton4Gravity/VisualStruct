@@ -1,18 +1,18 @@
 {
-  "total_errors": 4,
+  "total_errors": 5,
   "client_errors": 1,
-  "server_errors": 3,
+  "server_errors": 4,
   "last_error": {
-    "timestamp": "2025-04-14T19:33:49.637803",
+    "timestamp": "2025-04-14T19:36:29.508845",
     "type": "not_found",
     "message": "404 Not Found: The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again."
   },
   "error_types": {
     "TestError": 1,
-    "not_found": 3
+    "not_found": 4
   },
   "error_endpoints": {
     "/log-client-error": 1,
-    "unknown": 3
+    "unknown": 4
   }
 }

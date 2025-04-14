@@ -184,9 +184,19 @@
                         if (devKey) {
                             document.getElementById('dev-tools-nav').style.display = 'block';
                             
-                            // Add dev_key to error logs link
+                            // Add dev_key to error logs link and dev portal link
                             const errorLogsLink = document.getElementById('error-logs-link');
                             errorLogsLink.href = `/view-errors?dev_key=${devKey}`;
+                            
+                            // Add DevTools menu item
+                            if (!document.getElementById('dev-portal-item')) {
+                                const navList = document.querySelector('.navbar-nav');
+                                const devPortalItem = document.createElement('li');
+                                devPortalItem.className = 'nav-item';
+                                devPortalItem.id = 'dev-portal-item';
+                                devPortalItem.innerHTML = `<a class="nav-link text-warning" href="/dev?dev_key=${devKey}">Dev Portal</a>`;
+                                navList.appendChild(devPortalItem);
+                            }
                         }
                     });
                 </script>

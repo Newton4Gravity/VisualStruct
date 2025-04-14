@@ -38,5 +38,14 @@
     "method": "GET",
     "source": "server",
     "timestamp": "2025-04-14T19:33:49.637803"
+  },
+  {
+    "type": "not_found",
+    "code": 404,
+    "message": "404 Not Found: The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again.",
+    "endpoint": "/dev?dev_key=devmode_secret_key",
+    "method": "GET",
+    "source": "server",
+    "timestamp": "2025-04-14T19:36:29.508845"
   }
 ]

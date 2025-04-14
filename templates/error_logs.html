@@ -1,337 +1,185 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="dark">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VisualStruct Error Logs</title>
-    
-    <!-- Bootstrap CSS -->
     <link href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css" rel="stylesheet">
-    <link href="/static/css/error-console.css" rel="stylesheet">
-    
     <style>
-        body {
-            padding-top: 20px;
-            padding-bottom: 50px;
-        }
-        .error-item {
+        .error-card {
             margin-bottom: 20px;
-            border-radius: 6px;
-            overflow: hidden;
+            border-left: 5px solid #dc3545;
         }
-        .error-header {
-            padding: 10px 15px;
-            background-color: var(--bs-danger);
-            color: white;
-            font-weight: 500;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .error-body {
-            padding: 15px;
-            background-color: var(--bs-gray-800);
-            border: 1px solid var(--bs-gray-700);
-            border-top: none;
-        }
-        .error-timestamp {
-            font-size: 0.85em;
-            color: var(--bs-gray-300);
+        .timestamp {
+            color: #6c757d;
+            font-size: 0.8rem;
         }
         .error-message {
-            margin-bottom: 15px;
-            word-break: break-word;
-        }
-        .error-details {
-            font-family: monospace;
-            font-size: 0.85em;
-            padding: 10px;
-            background-color: var(--bs-gray-900);
-            border-radius: 4px;
-            overflow-x: auto;
-            color: var(--bs-gray-300);
-        }
-        .error-stack {
-            white-space: pre-wrap;
-        }
-        .summary-card {
-            margin-bottom: 30px;
-        }
-        .stat-card {
-            text-align: center;
-            padding: 15px;
-            border-radius: 6px;
-            background-color: var(--bs-gray-800);
-            border: 1px solid var(--bs-gray-700);
-        }
-        .stat-value {
-            font-size: 2em;
             font-weight: bold;
-            margin-bottom: 5px;
+            margin-bottom: 10px;
         }
-        .stat-label {
-            color: var(--bs-gray-400);
-            font-size: 0.9em;
+        .error-context {
+            font-family: monospace;
+            white-space: pre-wrap;
+            background-color: rgba(0,0,0,0.1);
+            padding: 10px;
+            border-radius: 5px;
         }
-        .collapsible {
-            cursor: pointer;
+        .traceback {
+            font-family: monospace;
+            white-space: pre-wrap;
+            font-size: 0.9rem;
+            background-color: rgba(220, 53, 69, 0.1);
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
         }
-        .rotate-icon {
-            transition: transform 0.3s ease;
-        }
-        .rotate-icon.collapsed {
-            transform: rotate(180deg);
+        .navbar {
+            margin-bottom: 30px;
         }
     </style>
 </head>
-<body>
+<body data-bs-theme="dark">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">VisualStruct</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/app">App</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/dashboard">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="/error-logs">Error Logs</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
     <div class="container">
-        <header class="mb-4 d-flex justify-content-between align-items-center">
-            <h1>VisualStruct Error Logs</h1>
-            <div>
-                <button id="clearLogsBtn" class="btn btn-outline-danger me-2">Clear Logs</button>
-                <a href="/" id="homeButton" class="btn btn-outline-light">Back to Home</a>
-            </div>
-        </header>
-        
-        <!-- Error Summary -->
-        <section class="summary-card">
-            <h2 class="mb-3">Summary</h2>
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <div class="stat-card">
-                        <div class="stat-value">{{ summary.total_errors }}</div>
-                        <div class="stat-label">Total Errors</div>
+        <div class="row">
+            <div class="col-12">
+                <h1>Error Logs</h1>
+                <p class="lead">Showing the most recent errors that occurred in the application.</p>
+                
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <button id="refreshBtn" class="btn btn-primary">Refresh</button>
+                        <button id="clearBtn" class="btn btn-danger">Clear All Logs</button>
                     </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="stat-card">
-                        <div class="stat-value">{{ summary.client_errors }}</div>
-                        <div class="stat-label">Client Errors</div>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="stat-card">
-                        <div class="stat-value">{{ summary.server_errors }}</div>
-                        <div class="stat-label">Server Errors</div>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Most Common Error Types -->
-            {% if summary.error_types %}
-            <div class="mt-4">
-                <h3 class="h5 mb-3">Most Common Error Types</h3>
-                <div class="table-responsive">
-                    <table class="table table-sm table-striped">
-                        <thead>
-                            <tr>
-                                <th>Error Type</th>
-                                <th>Count</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for error_type, count in summary.error_types.items() %}
-                            <tr>
-                                <td>{{ error_type }}</td>
-                                <td>{{ count }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            {% endif %}
-            
-            <!-- Most Error-Prone Endpoints -->
-            {% if summary.error_endpoints %}
-            <div class="mt-4">
-                <h3 class="h5 mb-3">Most Error-Prone Endpoints</h3>
-                <div class="table-responsive">
-                    <table class="table table-sm table-striped">
-                        <thead>
-                            <tr>
-                                <th>Endpoint</th>
-                                <th>Count</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for endpoint, count in summary.error_endpoints.items() %}
-                            <tr>
-                                <td>{{ endpoint }}</td>
-                                <td>{{ count }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            {% endif %}
-        </section>
-        
-        <!-- Error List -->
-        <section>
-            <h2 class="mb-3">Error Logs <span class="badge bg-danger">{{ errors|length }}</span></h2>
-            
-            {% if errors %}
-                <div class="mb-3">
-                    <div class="input-group">
-                        <span class="input-group-text">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-search" viewBox="0 0 16 16">
-                                <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z"/>
-                            </svg>
-                        </span>
-                        <input type="text" id="errorSearch" class="form-control" placeholder="Search errors...">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="autoRefresh">
+                        <label class="form-check-label" for="autoRefresh">Auto-refresh</label>
                     </div>
                 </div>
                 
-                <div id="errorsList">
-                    {% for error in errors|reverse %}
-                    <div class="error-item" data-error-type="{{ error.type }}" data-error-source="{{ error.source }}">
-                        <div class="error-header collapsible" data-bs-toggle="collapse" data-bs-target="#error{{ loop.index }}">
-                            <div>
-                                <span class="badge bg-dark me-2">{{ error.source }}</span>
-                                {{ error.type }}
-                            </div>
-                            <div class="d-flex align-items-center">
-                                <span class="error-timestamp me-3">{{ error.timestamp }}</span>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-up rotate-icon" viewBox="0 0 16 16">
-                                    <path fill-rule="evenodd" d="M7.646 4.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1-.708.708L8 5.707l-5.646 5.647a.5.5 0 0 1-.708-.708l6-6z"/>
-                                </svg>
-                            </div>
+                <div id="errorContainer">
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
                         </div>
-                        <div class="collapse show" id="error{{ loop.index }}">
-                            <div class="error-body">
-                                <div class="error-message">{{ error.message }}</div>
-                                
-                                {% if error.request %}
-                                <div class="mb-3">
-                                    <h5 class="h6">Request Information</h5>
-                                    <div class="error-details">
-                                        <p><strong>Endpoint:</strong> {{ error.request.endpoint }}</p>
-                                        <p><strong>Method:</strong> {{ error.request.method }}</p>
-                                        <p><strong>IP:</strong> {{ error.request.ip }}</p>
-                                        <p><strong>User Agent:</strong> {{ error.request.user_agent }}</p>
-                                    </div>
-                                </div>
-                                {% endif %}
-                                
-                                {% if error.context %}
-                                <div class="mb-3">
-                                    <h5 class="h6">Context</h5>
-                                    <div class="error-details">
-                                        <pre>{{ error.context|tojson(indent=2) }}</pre>
-                                    </div>
-                                </div>
-                                {% endif %}
-                                
-                                {% if error.stack %}
-                                <div>
-                                    <h5 class="h6">Stack Trace</h5>
-                                    <div class="error-details">
-                                        <pre class="error-stack">{{ error.stack }}</pre>
-                                    </div>
-                                </div>
-                                {% endif %}
-                            </div>
-                        </div>
+                        <p class="mt-2">Loading error logs...</p>
                     </div>
-                    {% endfor %}
                 </div>
-            {% else %}
-                <div class="alert alert-info">No errors have been logged yet.</div>
-            {% endif %}
-        </section>
+            </div>
+        </div>
     </div>
-    
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"></script>
-    
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            // Add dev_key parameter to Home button
-            const homeButton = document.getElementById('homeButton');
-            if (homeButton) {
-                const urlParams = new URLSearchParams(window.location.search);
-                const devKey = urlParams.get('dev_key');
-                if (devKey) {
-                    homeButton.href = `/?dev_key=${devKey}`;
-                }
-            }
+            const errorContainer = document.getElementById('errorContainer');
+            const refreshBtn = document.getElementById('refreshBtn');
+            const clearBtn = document.getElementById('clearBtn');
+            const autoRefreshToggle = document.getElementById('autoRefresh');
             
-            // Search functionality
-            const searchInput = document.getElementById('errorSearch');
-            if (searchInput) {
-                searchInput.addEventListener('input', function() {
-                    const searchTerm = this.value.toLowerCase();
-                    const errorItems = document.querySelectorAll('.error-item');
-                    
-                    errorItems.forEach(item => {
-                        const errorText = item.textContent.toLowerCase();
-                        if (errorText.includes(searchTerm)) {
-                            item.style.display = '';
-                        } else {
-                            item.style.display = 'none';
+            let autoRefreshInterval;
+            
+            // Function to load error logs
+            function loadErrorLogs() {
+                fetch('/api/error-logs')
+                    .then(response => response.json())
+                    .then(errors => {
+                        if (errors.length === 0) {
+                            errorContainer.innerHTML = '<div class="alert alert-info">No errors have been logged yet.</div>';
+                            return;
                         }
+                        
+                        // Sort errors by timestamp, newest first
+                        errors.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                        
+                        let html = '';
+                        errors.forEach(error => {
+                            const timestamp = new Date(error.timestamp).toLocaleString();
+                            const context = error.context ? JSON.stringify(error.context, null, 2) : 'No context provided';
+                            
+                            html += `
+                                <div class="card error-card">
+                                    <div class="card-body">
+                                        <div class="timestamp">${timestamp}</div>
+                                        <div class="error-message">${error.error}</div>
+                                        <div class="error-context">${context}</div>
+                                        ${error.traceback ? `<div class="traceback">${error.traceback}</div>` : ''}
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        
+                        errorContainer.innerHTML = html;
+                    })
+                    .catch(err => {
+                        errorContainer.innerHTML = `<div class="alert alert-danger">Failed to load error logs: ${err.message}</div>`;
                     });
-                });
             }
             
-            // Collapsible sections
-            const collapsibles = document.querySelectorAll('.collapsible');
-            collapsibles.forEach(collapsible => {
-                collapsible.addEventListener('click', function() {
-                    const icon = this.querySelector('.rotate-icon');
-                    const collapseId = this.getAttribute('data-bs-target');
-                    const collapseEl = document.querySelector(collapseId);
-                    
-                    // Toggle the collapsed class on the icon
-                    if (icon) {
-                        if (collapseEl.classList.contains('show')) {
-                            icon.classList.add('collapsed');
+            // Function to clear all error logs
+            function clearErrorLogs() {
+                if (!confirm('Are you sure you want to clear all error logs? This cannot be undone.')) {
+                    return;
+                }
+                
+                fetch('/clear-error-logs', { method: 'POST' })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            errorContainer.innerHTML = '<div class="alert alert-success">All error logs have been cleared.</div>';
+                            setTimeout(() => loadErrorLogs(), 2000);
                         } else {
-                            icon.classList.remove('collapsed');
+                            errorContainer.innerHTML = `<div class="alert alert-danger">Failed to clear error logs: ${data.error}</div>`;
                         }
-                    }
-                });
+                    })
+                    .catch(err => {
+                        errorContainer.innerHTML = `<div class="alert alert-danger">Failed to clear error logs: ${err.message}</div>`;
+                    });
+            }
+            
+            // Set up auto-refresh toggle
+            autoRefreshToggle.addEventListener('change', function() {
+                if (this.checked) {
+                    autoRefreshInterval = setInterval(loadErrorLogs, 5000);
+                } else {
+                    clearInterval(autoRefreshInterval);
+                }
             });
             
-            // Clear logs functionality
-            const clearLogsBtn = document.getElementById('clearLogsBtn');
-            if (clearLogsBtn) {
-                clearLogsBtn.addEventListener('click', function() {
-                    if (confirm('Are you sure you want to clear all error logs? This action cannot be undone.')) {
-                        // Get dev_key from URL params
-                        const urlParams = new URLSearchParams(window.location.search);
-                        const devKey = urlParams.get('dev_key');
-                        
-                        // Include dev_key in the request URL
-                        fetch(`/clear-error-logs?dev_key=${devKey}`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json'
-                            }
-                        })
-                        .then(response => response.json())
-                        .then(data => {
-                            if (data.status === 'success') {
-                                alert('Error logs cleared successfully.');
-                                window.location.reload();
-                            } else {
-                                alert(`Failed to clear logs: ${data.message}`);
-                            }
-                        })
-                        .catch(error => {
-                            alert(`An error occurred: ${error}`);
-                        });
-                    }
-                });
-            }
+            // Set up refresh button
+            refreshBtn.addEventListener('click', loadErrorLogs);
+            
+            // Set up clear button
+            clearBtn.addEventListener('click', clearErrorLogs);
+            
+            // Load logs initially
+            loadErrorLogs();
         });
     </script>
-    
-    <!-- Error Logging JavaScript -->
-    <script src="/static/js/error-logger.js"></script>
-    <script src="/static/js/error-console.js"></script>
 </body>
 </html>
