@@ -4,6 +4,13 @@ from PIL import Image
 import json
 from datetime import datetime
 import os
+import logging
+from core.coreml_processor import classify_image_with_coreml
+
+# Configure logging
+logging.basicConfig(level=logging.INFO, 
+                   format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger('classifier')
 
 def log_event(event: str):
     """
@@ -36,6 +43,17 @@ def classify_image(image_path):
         dict: Classification results with image type and confidence
     """
     try:
+        # First, try to use CoreML for classification
+        logger.info(f"Attempting CoreML classification for: {image_path}")
+        coreml_result = classify_image_with_coreml(image_path)
+        
+        if coreml_result:
+            log_event(f"Used CoreML to classify image as {coreml_result['image_type']}")
+            return coreml_result
+            
+        # Fall back to OpenCV-based classification if CoreML fails
+        logger.info(f"Falling back to OpenCV classification for: {image_path}")
+        
         # Load image
         image = cv2.imread(image_path)
         if image is None:

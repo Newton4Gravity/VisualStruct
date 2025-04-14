@@ -4,9 +4,16 @@ import os
 import tempfile
 import json
 import re
+import logging
 from datetime import datetime
 import pytesseract
 from PIL import Image
+from core.coreml_processor import extract_text_with_coreml
+
+# Configure logging
+logging.basicConfig(level=logging.INFO, 
+                  format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger('ocr')
 
 def log_event(event: str):
     """

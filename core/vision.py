@@ -3,8 +3,15 @@ import numpy as np
 import os
 import tempfile
 import json
+import logging
 from datetime import datetime
 from core.classifier import classify_image
+from core.coreml_processor import detect_objects_with_coreml
+
+# Configure logging
+logging.basicConfig(level=logging.INFO, 
+                  format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger('vision')
 
 def log_event(event: str):
     """
@@ -28,7 +35,7 @@ def log_event(event: str):
 
 def detect_objects(image_path, image_type=None):
     """
-    Perform object detection on an image using OpenCV and pretrained models
+    Perform object detection on an image using CoreML (when available) or OpenCV
     
     Args:
         image_path (str): Path to the image file
@@ -38,6 +45,22 @@ def detect_objects(image_path, image_type=None):
         dict: Detected objects with their positions and confidence scores
     """
     try:
+        # First try using CoreML for object detection
+        logger.info(f"Attempting CoreML object detection for: {image_path}")
+        coreml_result = detect_objects_with_coreml(image_path)
+        
+        if coreml_result:
+            log_event(f"Used CoreML to detect objects in image")
+            # Format to match our expected return format
+            return {
+                "detected_objects": coreml_result["items"],
+                "count": len(coreml_result["items"]),
+                "image_type": image_type or "unknown"
+            }
+            
+        # Fall back to OpenCV-based detection if CoreML fails
+        logger.info(f"Falling back to OpenCV object detection for: {image_path}")
+        
         # Load image
         image = cv2.imread(image_path)
         if image is None:

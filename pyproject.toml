@@ -5,6 +5,7 @@ description = "Add your description here"
 requires-python = ">=3.11"
 dependencies = [
     "api>=0.0.7",
+    "coremltools>=8.2",
     "email-validator>=2.2.0",
     "fastapi>=0.115.12",
     "flask>=3.1.0",
