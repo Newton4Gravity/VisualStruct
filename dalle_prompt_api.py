@@ -138,7 +138,7 @@ def prompt_generator_ui():
         </style>
     </head>
     <body>
-        <!-- Standard Navigation Header -->
+        <!-- Header with navigation -->
         <header class="navbar navbar-expand-lg navbar-dark bg-dark">
             <div class="container">
                 <a class="navbar-brand" href="/">
