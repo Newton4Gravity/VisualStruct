@@ -154,6 +154,44 @@
                 padding-right: 10px;
             }
         }
+        
+        /* Time Travel Feature Styles */
+        .time-travel-preview {
+            max-height: 300px;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #f8f9fa;
+            border-radius: 0.25rem;
+        }
+        
+        .time-travel-preview img {
+            max-height: 100%;
+            max-width: 100%;
+            object-fit: contain;
+        }
+        
+        #time-travel-stage-buttons {
+            overflow-x: auto;
+            white-space: nowrap;
+            padding-bottom: 5px;
+            display: inline-flex;
+        }
+        
+        #time-travel-stage-buttons .btn {
+            margin-right: 5px;
+            flex-shrink: 0;
+        }
+        
+        #time-travel-stage-buttons .btn:last-child {
+            margin-right: 0;
+        }
+        
+        .time-travel-stages {
+            overflow-x: auto;
+            padding-bottom: 5px;
+        }
     </style>
 </head>
 <body>
@@ -1174,6 +1212,187 @@
                     link.classList.add('active');
                 }
             });
+            
+            // Time Travel Slider Functionality
+            const timeTravelContainer = document.getElementById('time-travel-container');
+            const timeTravelSlider = document.getElementById('time-travel-slider');
+            const timeTravelPreview = document.getElementById('time-travel-preview');
+            const timeTravelStageName = document.getElementById('time-travel-stage-name');
+            const timeTravelStageDesc = document.getElementById('time-travel-stage-description');
+            const timeTravelStageButtons = document.getElementById('time-travel-stage-buttons');
+            const timeTravelPrevBtn = document.getElementById('time-travel-prev');
+            const timeTravelNextBtn = document.getElementById('time-travel-next');
+            
+            // Array to store transformation stages
+            let transformationStages = [];
+            
+            // Initialize time travel feature with data from the API response
+            function initializeTimeTravel(data) {
+                if (!data || !data.metadata || !data.metadata.transformation_stages) {
+                    // No transformation stages available, hide the container
+                    timeTravelContainer.style.display = 'none';
+                    return;
+                }
+                
+                // Get transformation stages from the data
+                transformationStages = data.metadata.transformation_stages;
+                
+                // If we have stages, show the container
+                if (transformationStages.length > 0) {
+                    // Update slider properties
+                    timeTravelSlider.min = 0;
+                    timeTravelSlider.max = transformationStages.length - 1;
+                    timeTravelSlider.value = 0;
+                    
+                    // Enable/disable navigation buttons
+                    updateNavigationButtons(0);
+                    
+                    // Set initial stage
+                    updateStageDisplay(0);
+                    
+                    // Generate stage buttons
+                    generateStageButtons();
+                    
+                    // Show the container
+                    timeTravelContainer.style.display = 'block';
+                } else {
+                    timeTravelContainer.style.display = 'none';
+                }
+            }
+            
+            // Update the stage display based on index
+            function updateStageDisplay(index) {
+                if (index < 0 || index >= transformationStages.length) return;
+                
+                const stage = transformationStages[index];
+                
+                // Update preview image
+                timeTravelPreview.src = 'data:image/jpeg;base64,' + stage.base64;
+                
+                // Update stage info
+                timeTravelStageName.textContent = stage.name;
+                timeTravelStageDesc.textContent = stage.description;
+                
+                // Update slider value
+                timeTravelSlider.value = index;
+            }
+            
+            // Generate buttons for each stage
+            function generateStageButtons() {
+                // Clear existing buttons
+                timeTravelStageButtons.innerHTML = '';
+                
+                // Create a button for each stage
+                transformationStages.forEach((stage, index) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = index === 0 ? 'btn btn-outline-primary active' : 'btn btn-outline-primary';
+                    button.textContent = stage.name;
+                    button.dataset.index = index;
+                    
+                    button.addEventListener('click', function() {
+                        // Remove active class from all buttons
+                        const buttons = timeTravelStageButtons.querySelectorAll('button');
+                        buttons.forEach(btn => btn.classList.remove('active'));
+                        
+                        // Add active class to this button
+                        this.classList.add('active');
+                        
+                        // Update stage display
+                        updateStageDisplay(parseInt(this.dataset.index));
+                        
+                        // Update navigation buttons
+                        updateNavigationButtons(parseInt(this.dataset.index));
+                    });
+                    
+                    timeTravelStageButtons.appendChild(button);
+                });
+            }
+            
+            // Update navigation buttons state
+            function updateNavigationButtons(currentIndex) {
+                // Previous button
+                if (currentIndex <= 0) {
+                    timeTravelPrevBtn.disabled = true;
+                } else {
+                    timeTravelPrevBtn.disabled = false;
+                }
+                
+                // Next button
+                if (currentIndex >= transformationStages.length - 1) {
+                    timeTravelNextBtn.disabled = true;
+                } else {
+                    timeTravelNextBtn.disabled = false;
+                }
+            }
+            
+            // Event listener for slider change
+            timeTravelSlider.addEventListener('input', function() {
+                const index = parseInt(this.value);
+                
+                // Update stage display
+                updateStageDisplay(index);
+                
+                // Update buttons active state
+                const buttons = timeTravelStageButtons.querySelectorAll('button');
+                buttons.forEach(btn => {
+                    if (parseInt(btn.dataset.index) === index) {
+                        btn.classList.add('active');
+                    } else {
+                        btn.classList.remove('active');
+                    }
+                });
+                
+                // Update navigation buttons
+                updateNavigationButtons(index);
+            });
+            
+            // Event listeners for navigation buttons
+            timeTravelPrevBtn.addEventListener('click', function() {
+                const currentIndex = parseInt(timeTravelSlider.value);
+                if (currentIndex > 0) {
+                    updateStageDisplay(currentIndex - 1);
+                    updateNavigationButtons(currentIndex - 1);
+                    
+                    // Update buttons active state
+                    const buttons = timeTravelStageButtons.querySelectorAll('button');
+                    buttons.forEach(btn => {
+                        if (parseInt(btn.dataset.index) === currentIndex - 1) {
+                            btn.classList.add('active');
+                        } else {
+                            btn.classList.remove('active');
+                        }
+                    });
+                }
+            });
+            
+            timeTravelNextBtn.addEventListener('click', function() {
+                const currentIndex = parseInt(timeTravelSlider.value);
+                if (currentIndex < transformationStages.length - 1) {
+                    updateStageDisplay(currentIndex + 1);
+                    updateNavigationButtons(currentIndex + 1);
+                    
+                    // Update buttons active state
+                    const buttons = timeTravelStageButtons.querySelectorAll('button');
+                    buttons.forEach(btn => {
+                        if (parseInt(btn.dataset.index) === currentIndex + 1) {
+                            btn.classList.add('active');
+                        } else {
+                            btn.classList.remove('active');
+                        }
+                    });
+                }
+            });
+            
+            // Hook into the displayResults function to initialize time travel
+            const originalDisplayResults = displayResults;
+            displayResults = function(data, file) {
+                // Call the original function first
+                originalDisplayResults(data, file);
+                
+                // Initialize time travel feature
+                initializeTimeTravel(data);
+            };
         });
     </script>
     
