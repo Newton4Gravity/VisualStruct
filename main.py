@@ -60,7 +60,12 @@ def handle_upload():
                 
                 # Classify image type
                 classification = classify_image(temp_file_path)
-                image_type = classification["type"]
+                image_type = classification.get("image_type", "unknown")
+                
+                # Check for classification error
+                if "error" in classification:
+                    print(f"Classification warning: {classification['error']}")
+                    image_type = "unknown"
                 
                 # Perform OCR
                 text_results = perform_ocr(temp_file_path, is_screenshot)
@@ -78,7 +83,7 @@ def handle_upload():
                     "is_screenshot": is_screenshot,
                     "device_source": device_source if is_screenshot else None,
                     "type": image_type,
-                    "confidence": classification["confidence"],
+                    "confidence": classification.get("confidence", 0.5),
                     "hd_processed": True,
                     "max_dimension": max(image.width, image.height)
                 }
