@@ -3,23 +3,21 @@ Error logging module for VisualStruct
 
 This module provides functionality to log errors from the client and server sides.
 """
-
-import json
 import os
-import logging
+import json
 import datetime
-from flask import request, jsonify
+import traceback
+import logging
+from flask import request, jsonify, render_template, Blueprint
+from functools import wraps
 
-# Configure logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("VisualStruct")
+logger = logging.getLogger('VisualStruct.ErrorLogger')
+ERROR_LOG_DIR = "logs"
+ERROR_LOG_FILE = os.path.join(ERROR_LOG_DIR, "error_log.json")
+ERROR_SUMMARY_FILE = os.path.join(ERROR_LOG_DIR, "error_summary.json")
 
-# Ensure logs directory exists
-LOGS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
-os.makedirs(LOGS_DIR, exist_ok=True)
-
-ERROR_LOG_FILE = os.path.join(LOGS_DIR, "error_log.json")
-ERROR_SUMMARY_FILE = os.path.join(LOGS_DIR, "error_summary.json")
+# Initialize error log directory
+os.makedirs(ERROR_LOG_DIR, exist_ok=True)
 
 def setup_error_logging_routes(app):
     """
@@ -28,7 +26,10 @@ def setup_error_logging_routes(app):
     Args:
         app: Flask application
     """
-    @app.route('/log-error', methods=['POST'])
+    # Create a blueprint for error logging routes
+    error_routes = Blueprint('error_routes', __name__)
+    
+    @error_routes.route('/log-client-error', methods=['POST'])
     def log_client_error():
         """
         Endpoint to log client-side errors
@@ -37,23 +38,35 @@ def setup_error_logging_routes(app):
             JSON response
         """
         try:
-            error_data = request.json
+            error_data = request.get_json()
             
-            # Check if it's a batch of errors
-            if error_data.get('type') == 'batch' and 'errors' in error_data:
-                for error in error_data['errors']:
-                    record_error(error, source='client_batch')
-                return jsonify({"status": "success", "message": f"Logged {len(error_data['errors'])} errors"})
+            if not error_data:
+                return jsonify({"status": "error", "message": "No error data provided"}), 400
             
-            # Single error
-            record_error(error_data, source='client')
+            # Add source
+            error_data["source"] = "client"
+            
+            # Add request info
+            error_data["request"] = {
+                "ip": request.remote_addr,
+                "user_agent": request.headers.get("User-Agent", "Unknown"),
+                "referrer": request.headers.get("Referer", "Unknown"),
+                "endpoint": request.headers.get("X-Original-URL", request.path)
+            }
+            
+            # Record the error
+            record_error(error_data, source="client")
+            
+            # Update error summary
+            update_error_summary(error_data)
+            
             return jsonify({"status": "success", "message": "Error logged successfully"})
             
         except Exception as e:
-            logger.exception("Error while logging client error")
-            return jsonify({"status": "error", "message": str(e)}), 500
+            logger.error(f"Error logging client error: {str(e)}")
+            return jsonify({"status": "error", "message": f"Failed to log error: {str(e)}"}), 500
     
-    @app.route('/admin/errors', methods=['GET'])
+    @error_routes.route('/view-errors')
     def view_errors():
         """
         View error logs in the browser (admin only)
@@ -61,168 +74,19 @@ def setup_error_logging_routes(app):
         Returns:
             HTML page with error logs
         """
-        # This should be protected with authentication in production
         try:
+            # Load errors from file
             errors = load_errors()
             summary = get_error_summary()
             
-            html = f"""
-            <!DOCTYPE html>
-            <html lang="en">
-            <head>
-                <meta charset="UTF-8">
-                <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                <title>VisualStruct Error Logs</title>
-                <link href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css" rel="stylesheet">
-                <style>
-                    .error-item {{
-                        margin-bottom: 20px;
-                        padding: 15px;
-                        border-radius: 5px;
-                        background-color: var(--bs-dark);
-                        border-left: 5px solid var(--bs-danger);
-                    }}
-                    .error-header {{
-                        display: flex;
-                        justify-content: space-between;
-                        margin-bottom: 10px;
-                    }}
-                    .error-timestamp {{
-                        color: var(--bs-gray);
-                        font-size: 0.85rem;
-                    }}
-                    .error-type {{
-                        color: var(--bs-danger);
-                        font-weight: bold;
-                    }}
-                    .error-message {{
-                        font-weight: bold;
-                        margin-bottom: 10px;
-                    }}
-                    .error-details {{
-                        background-color: rgba(0,0,0,0.2);
-                        padding: 10px;
-                        border-radius: 5px;
-                        overflow-x: auto;
-                    }}
-                    .summary-card {{
-                        background-color: var(--bs-dark);
-                        border-radius: 5px;
-                        padding: 15px;
-                        margin-bottom: 20px;
-                    }}
-                    .summary-title {{
-                        font-size: 1.1rem;
-                        margin-bottom: 10px;
-                        color: var(--bs-info);
-                    }}
-                </style>
-            </head>
-            <body class="bg-dark text-light">
-                <div class="container py-4">
-                    <h1 class="mb-4">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" class="bi bi-bug-fill me-2" viewBox="0 0 16 16">
-                            <path d="M4.978.855a.5.5 0 1 0-.956.29l.41 1.352A4.985 4.985 0 0 0 3 6h10a4.985 4.985 0 0 0-1.432-3.503l.41-1.352a.5.5 0 1 0-.956-.29l-.291.956A4.978 4.978 0 0 0 8 1a4.979 4.979 0 0 0-2.731.811l-.29-.956z"/>
-                            <path d="M13 6v1H8.5v8.975A5 5 0 0 0 13 11h.5a.5.5 0 0 1 .5.5v.5a.5.5 0 1 0 1 0v-.5a1.5 1.5 0 0 0-1.5-1.5H13V9h1.5a.5.5 0 0 0 0-1H13V7h.5A1.5 1.5 0 0 0 15 5.5V5a.5.5 0 0 0-1 0v.5a.5.5 0 0 1-.5.5H13zm-5.5 9.975V7H3V6h-.5a.5.5 0 0 1-.5-.5V5a.5.5 0 0 0-1 0v.5A1.5 1.5 0 0 0 2.5 7H3v1H1.5a.5.5 0 0 0 0 1H3v1h-.5A1.5 1.5 0 0 0 1 11.5v.5a.5.5 0 1 0 1 0v-.5a.5.5 0 0 1 .5-.5H3a5 5 0 0 0 4.5 4.975z"/>
-                        </svg>
-                        VisualStruct Error Logs
-                    </h1>
-                    
-                    <div class="row mb-4">
-                        <div class="col-md-6">
-                            <div class="summary-card">
-                                <div class="summary-title">Error Summary</div>
-                                <p><strong>Total Errors:</strong> {summary.get('total_errors', 0)}</p>
-                                <p><strong>Errors Today:</strong> {summary.get('errors_today', 0)}</p>
-                                <p><strong>Most Common Error:</strong> {summary.get('most_common_error', 'None')}</p>
-                                <p><strong>Last Error:</strong> {summary.get('last_error_time', 'Never')}</p>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="summary-card">
-                                <div class="summary-title">Error Types</div>
-                                <ul>
-            """
+            # Render template
+            return render_template('error_logs.html', errors=errors, summary=summary)
             
-            # Add error types
-            for error_type, count in summary.get('error_types', {}).items():
-                html += f"<li><strong>{error_type}:</strong> {count}</li>"
-            
-            html += """
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="d-flex justify-content-between align-items-center mb-4">
-                        <h2>Recent Errors</h2>
-                        <div>
-                            <button class="btn btn-sm btn-outline-danger" id="clear-logs">Clear Logs</button>
-                            <button class="btn btn-sm btn-outline-light" id="refresh-logs">Refresh</button>
-                        </div>
-                    </div>
-                    
-                    <div class="error-list">
-            """
-            
-            # Add errors
-            for error in errors[-50:]:  # Show the most recent 50 errors
-                timestamp = error.get('timestamp', '')
-                error_type = error.get('type', 'unknown')
-                message = error.get('message', 'No message')
-                details = error.get('stack', json.dumps(error, indent=2))
-                
-                html += f"""
-                    <div class="error-item">
-                        <div class="error-header">
-                            <div class="error-type">{error_type}</div>
-                            <div class="error-timestamp">{timestamp}</div>
-                        </div>
-                        <div class="error-message">{message}</div>
-                        <div class="error-details">
-                            <pre>{details}</pre>
-                        </div>
-                    </div>
-                """
-            
-            html += """
-                    </div>
-                </div>
-                
-                <script>
-                    // Clear logs
-                    document.getElementById('clear-logs').addEventListener('click', function() {
-                        if (confirm('Are you sure you want to clear all error logs?')) {
-                            fetch('/admin/errors/clear', { method: 'POST' })
-                                .then(response => response.json())
-                                .then(data => {
-                                    if (data.status === 'success') {
-                                        window.location.reload();
-                                    } else {
-                                        alert('Failed to clear logs: ' + data.message);
-                                    }
-                                })
-                                .catch(err => {
-                                    alert('Error: ' + err.message);
-                                });
-                        }
-                    });
-                    
-                    // Refresh logs
-                    document.getElementById('refresh-logs').addEventListener('click', function() {
-                        window.location.reload();
-                    });
-                </script>
-            </body>
-            </html>
-            """
-            
-            return html
         except Exception as e:
-            logger.exception("Error while viewing error logs")
-            return f"<h1>Error</h1><p>{str(e)}</p>"
+            logger.error(f"Error viewing error logs: {str(e)}")
+            return jsonify({"status": "error", "message": f"Failed to view error logs: {str(e)}"}), 500
     
-    @app.route('/admin/errors/clear', methods=['POST'])
+    @error_routes.route('/clear-error-logs', methods=['POST'])
     def clear_error_logs():
         """
         Clear error logs (admin only)
@@ -230,18 +94,69 @@ def setup_error_logging_routes(app):
         Returns:
             JSON response
         """
-        # This should be protected with authentication in production
         try:
-            if os.path.exists(ERROR_LOG_FILE):
-                os.remove(ERROR_LOG_FILE)
-            
-            if os.path.exists(ERROR_SUMMARY_FILE):
-                os.remove(ERROR_SUMMARY_FILE)
+            # Initialize empty error log
+            with open(ERROR_LOG_FILE, 'w') as f:
+                json.dump([], f)
+                
+            # Reset summary
+            with open(ERROR_SUMMARY_FILE, 'w') as f:
+                json.dump({
+                    "total_errors": 0,
+                    "client_errors": 0,
+                    "server_errors": 0,
+                    "last_error": None,
+                    "error_types": {},
+                    "error_endpoints": {}
+                }, f)
                 
             return jsonify({"status": "success", "message": "Error logs cleared successfully"})
+            
         except Exception as e:
-            logger.exception("Error while clearing error logs")
-            return jsonify({"status": "error", "message": str(e)}), 500
+            logger.error(f"Error clearing error logs: {str(e)}")
+            return jsonify({"status": "error", "message": f"Failed to clear error logs: {str(e)}"}), 500
+    
+    # Register the blueprint
+    app.register_blueprint(error_routes)
+    
+    # Set up error handler for 500 errors
+    @app.errorhandler(500)
+    def handle_500_error(e):
+        try:
+            error_data = {
+                "type": "server_error",
+                "code": 500,
+                "message": str(e),
+                "endpoint": request.path,
+                "method": request.method,
+                "stack": traceback.format_exc(),
+                "source": "server"
+            }
+            record_error(error_data, source="server")
+            update_error_summary(error_data)
+        except Exception as log_error:
+            logger.error(f"Failed to log 500 error: {str(log_error)}")
+        
+        return jsonify({"error": "Internal Server Error", "detail": str(e)}), 500
+
+    # Set up error handler for 404 errors
+    @app.errorhandler(404)
+    def handle_404_error(e):
+        try:
+            error_data = {
+                "type": "not_found",
+                "code": 404,
+                "message": str(e),
+                "endpoint": request.path,
+                "method": request.method,
+                "source": "server"
+            }
+            record_error(error_data, source="server")
+            update_error_summary(error_data)
+        except Exception as log_error:
+            logger.error(f"Failed to log 404 error: {str(log_error)}")
+        
+        return jsonify({"error": "Not Found", "detail": f"The requested URL {request.path} was not found"}), 404
 
 def log_server_error(error, context=None):
     """
@@ -251,21 +166,51 @@ def log_server_error(error, context=None):
         error: Exception or error string
         context: Additional context information
     """
-    if isinstance(error, Exception):
+    try:
+        if isinstance(error, Exception):
+            error_type = error.__class__.__name__
+            error_message = str(error)
+            error_stack = traceback.format_exc()
+        else:
+            error_type = "ServerError"
+            error_message = str(error)
+            error_stack = "".join(traceback.format_stack())
+        
+        # Create error data
         error_data = {
-            "type": "server_error",
-            "message": str(error),
-            "stack": getattr(error, "__traceback__", None),
-            "context": context
+            "type": error_type,
+            "message": error_message,
+            "stack": error_stack,
+            "timestamp": datetime.datetime.now().isoformat(),
+            "source": "server"
         }
-    else:
-        error_data = {
-            "type": "server_error",
-            "message": str(error),
-            "context": context
-        }
-    
-    record_error(error_data, source="server")
+        
+        # Add context if provided
+        if context:
+            error_data["context"] = context
+        
+        # Add request info if available
+        try:
+            if request:
+                error_data["request"] = {
+                    "endpoint": request.path,
+                    "method": request.method,
+                    "ip": request.remote_addr,
+                    "user_agent": request.headers.get("User-Agent", "Unknown")
+                }
+        except Exception:
+            pass
+        
+        # Record the error
+        record_error(error_data, source="server")
+        
+        # Update error summary
+        update_error_summary(error_data)
+        
+        logger.error(f"Server error: {error_message}")
+        
+    except Exception as e:
+        logger.error(f"Failed to log server error: {str(e)}")
 
 def record_error(error_data, source="unknown"):
     """
@@ -276,33 +221,38 @@ def record_error(error_data, source="unknown"):
         source: Source of the error (client, server, etc.)
     """
     try:
-        # Ensure timestamp exists
+        # Add timestamp if not present
         if "timestamp" not in error_data:
-            error_data["timestamp"] = datetime.datetime.utcnow().isoformat()
+            error_data["timestamp"] = datetime.datetime.now().isoformat()
         
-        # Add source
-        error_data["source"] = source
+        # Add source if not present
+        if "source" not in error_data:
+            error_data["source"] = source
         
         # Load existing errors
-        errors = load_errors()
+        errors = []
+        if os.path.exists(ERROR_LOG_FILE):
+            try:
+                with open(ERROR_LOG_FILE, 'r') as f:
+                    errors = json.load(f)
+            except json.JSONDecodeError:
+                # If file is corrupted, start fresh
+                errors = []
         
         # Add new error
         errors.append(error_data)
         
-        # Save errors
-        with open(ERROR_LOG_FILE, "w") as f:
+        # Limit the number of errors stored (keep the most recent 1000)
+        max_errors = 1000
+        if len(errors) > max_errors:
+            errors = errors[-max_errors:]
+        
+        # Save to file
+        with open(ERROR_LOG_FILE, 'w') as f:
             json.dump(errors, f, indent=2)
-        
-        # Update summary
-        update_error_summary(error_data)
-        
-        # Log to console
-        error_type = error_data.get("type", "unknown")
-        error_msg = error_data.get("message", "No message")
-        logger.error(f"Error [{error_type}]: {error_msg} (source: {source})")
-        
+            
     except Exception as e:
-        logger.exception(f"Failed to record error: {e}")
+        logger.error(f"Failed to record error: {str(e)}")
 
 def load_errors():
     """
@@ -313,12 +263,12 @@ def load_errors():
     """
     if not os.path.exists(ERROR_LOG_FILE):
         return []
-    
+        
     try:
-        with open(ERROR_LOG_FILE, "r") as f:
+        with open(ERROR_LOG_FILE, 'r') as f:
             return json.load(f)
     except Exception as e:
-        logger.exception(f"Failed to load errors: {e}")
+        logger.error(f"Failed to load errors: {str(e)}")
         return []
 
 def update_error_summary(error_data):
@@ -329,45 +279,59 @@ def update_error_summary(error_data):
         error_data: New error data to add to summary
     """
     try:
-        summary = get_error_summary()
+        # Load existing summary
+        summary = {}
+        if os.path.exists(ERROR_SUMMARY_FILE):
+            try:
+                with open(ERROR_SUMMARY_FILE, 'r') as f:
+                    summary = json.load(f)
+            except json.JSONDecodeError:
+                # If file is corrupted, start fresh
+                summary = {}
         
-        # Update total errors
+        # Initialize summary if needed
+        if not summary:
+            summary = {
+                "total_errors": 0,
+                "client_errors": 0,
+                "server_errors": 0,
+                "last_error": None,
+                "error_types": {},
+                "error_endpoints": {}
+            }
+        
+        # Update counts
         summary["total_errors"] = summary.get("total_errors", 0) + 1
         
-        # Check if error is from today
-        today = datetime.datetime.utcnow().date().isoformat()
-        error_date = datetime.datetime.fromisoformat(
-            error_data.get("timestamp", datetime.datetime.utcnow().isoformat())
-        ).date().isoformat()
+        source = error_data.get("source", "unknown")
+        if source == "client":
+            summary["client_errors"] = summary.get("client_errors", 0) + 1
+        elif source == "server":
+            summary["server_errors"] = summary.get("server_errors", 0) + 1
         
-        if error_date == today:
-            summary["errors_today"] = summary.get("errors_today", 0) + 1
-        
-        # Update last error time
-        summary["last_error_time"] = error_data.get("timestamp", datetime.datetime.utcnow().isoformat())
+        # Update last error
+        summary["last_error"] = {
+            "timestamp": error_data.get("timestamp"),
+            "type": error_data.get("type"),
+            "message": error_data.get("message")
+        }
         
         # Update error types
         error_type = error_data.get("type", "unknown")
-        error_types = summary.get("error_types", {})
-        error_types[error_type] = error_types.get(error_type, 0) + 1
-        summary["error_types"] = error_types
+        summary["error_types"][error_type] = summary.get("error_types", {}).get(error_type, 0) + 1
         
-        # Update most common error
-        most_common_error = None
-        max_count = 0
-        for error_type, count in error_types.items():
-            if count > max_count:
-                most_common_error = error_type
-                max_count = count
+        # Update error endpoints
+        endpoint = (error_data.get("request", {}).get("endpoint") or 
+                   error_data.get("context", {}).get("route") or 
+                   "unknown")
+        summary["error_endpoints"][endpoint] = summary.get("error_endpoints", {}).get(endpoint, 0) + 1
         
-        summary["most_common_error"] = most_common_error
-        
-        # Save summary
-        with open(ERROR_SUMMARY_FILE, "w") as f:
+        # Save to file
+        with open(ERROR_SUMMARY_FILE, 'w') as f:
             json.dump(summary, f, indent=2)
             
     except Exception as e:
-        logger.exception(f"Failed to update error summary: {e}")
+        logger.error(f"Failed to update error summary: {str(e)}")
 
 def get_error_summary():
     """
@@ -379,30 +343,23 @@ def get_error_summary():
     if not os.path.exists(ERROR_SUMMARY_FILE):
         return {
             "total_errors": 0,
-            "errors_today": 0,
-            "most_common_error": None,
-            "last_error_time": None,
-            "error_types": {}
+            "client_errors": 0,
+            "server_errors": 0,
+            "last_error": None,
+            "error_types": {},
+            "error_endpoints": {}
         }
-    
+        
     try:
-        with open(ERROR_SUMMARY_FILE, "r") as f:
-            summary = json.load(f)
-        
-        # Reset today's errors if it's a new day
-        today = datetime.datetime.utcnow().date().isoformat()
-        if "last_summary_date" in summary and summary["last_summary_date"] != today:
-            summary["errors_today"] = 0
-        
-        summary["last_summary_date"] = today
-        
-        return summary
+        with open(ERROR_SUMMARY_FILE, 'r') as f:
+            return json.load(f)
     except Exception as e:
-        logger.exception(f"Failed to get error summary: {e}")
+        logger.error(f"Failed to get error summary: {str(e)}")
         return {
             "total_errors": 0,
-            "errors_today": 0,
-            "most_common_error": None,
-            "last_error_time": None,
-            "error_types": {}
+            "client_errors": 0,
+            "server_errors": 0,
+            "last_error": None,
+            "error_types": {},
+            "error_endpoints": {}
         }

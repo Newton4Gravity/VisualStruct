@@ -169,7 +169,8 @@ def handle_upload():
             }), 500
             
     except Exception as e:
-        print(f"Upload error: {str(e)}")
+        logger.error(f"Upload error: {str(e)}")
+        log_server_error(e, context={'route': '/upload/', 'action': 'handle_upload'})
         return jsonify({
             "error": "Upload failed",
             "detail": str(e)
@@ -206,7 +207,8 @@ def save_analysis():
         })
         
     except Exception as e:
-        print(f"Error saving analysis: {str(e)}")
+        logger.error(f"Error saving analysis: {str(e)}")
+        log_server_error(e, context={'route': '/save-analysis', 'action': 'save_analysis'})
         return jsonify({"error": "Failed to save analysis", "detail": str(e)}), 500
 
 
@@ -237,7 +239,8 @@ def save_image():
         })
         
     except Exception as e:
-        print(f"Error saving image: {str(e)}")
+        logger.error(f"Error saving image: {str(e)}")
+        log_server_error(e, context={'route': '/save-image', 'action': 'save_image'})
         return jsonify({"error": "Failed to save image", "detail": str(e)}), 500
 
 
@@ -268,7 +271,8 @@ def get_analyses():
         return jsonify(analyses)
         
     except Exception as e:
-        print(f"Error retrieving analyses: {str(e)}")
+        logger.error(f"Error retrieving analyses: {str(e)}")
+        log_server_error(e, context={'route': '/get-analyses', 'action': 'get_analyses'})
         return jsonify({"error": "Failed to retrieve analyses", "detail": str(e)}), 500
 
 
@@ -287,7 +291,8 @@ def get_analysis(analysis_id):
         return jsonify(analysis)
         
     except Exception as e:
-        print(f"Error retrieving analysis: {str(e)}")
+        logger.error(f"Error retrieving analysis: {str(e)}")
+        log_server_error(e, context={'route': '/get-analysis', 'analysis_id': analysis_id})
         return jsonify({"error": "Failed to retrieve analysis", "detail": str(e)}), 500
 
 
@@ -401,5 +406,6 @@ def export_analysis(analysis_id, format):
             return jsonify({"error": "Unsupported export format"}), 400
             
     except Exception as e:
-        print(f"Error exporting analysis: {str(e)}")
+        logger.error(f"Error exporting analysis: {str(e)}")
+        log_server_error(e, context={'route': '/export-analysis', 'analysis_id': analysis_id, 'format': format})
         return jsonify({"error": "Failed to export analysis", "detail": str(e)}), 500
