@@ -4,17 +4,27 @@ Provides on-device ML processing for better performance and accuracy
 """
 
 import os
-import numpy as np
-import coremltools as ct
-from PIL import Image
 import json
 from datetime import datetime
 import logging
+from PIL import Image
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, 
                    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger('coreml_processor')
+
+# Flag to track if CoreML is available
+COREML_AVAILABLE = False
+
+# Try to import CoreML, but handle gracefully if not available
+try:
+    import numpy as np
+    import coremltools as ct
+    COREML_AVAILABLE = True
+    logger.info("CoreML successfully imported and available for use")
+except ImportError as e:
+    logger.warning(f"CoreML import failed: {e}. Using fallback methods instead.")
 
 # Path for saving and loading models
 MODEL_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'models')
@@ -60,8 +70,13 @@ def convert_to_coreml_model(model_type="image_classifier"):
         model_type (str): Type of model to create/load ("image_classifier", "object_detector")
     
     Returns:
-        The loaded or created CoreML model
+        The loaded or created CoreML model, or None if CoreML is not available
     """
+    # First check if CoreML is available
+    if not COREML_AVAILABLE:
+        log_event(f"CoreML not available, skipping model creation for {model_type}")
+        return None
+        
     try:
         # Check if model exists already
         model_path = os.path.join(MODEL_DIR, f"{model_type}.mlmodel")
@@ -123,28 +138,36 @@ def classify_image_with_coreml(image_path):
     Returns:
         dict: Classification results with image type and confidence
     """
+    # First check if CoreML is available
+    if not COREML_AVAILABLE:
+        log_event("CoreML not available for image classification, falling back to OpenCV")
+        return None
+        
     try:
         # Try to get the classifier model
         model = convert_to_coreml_model("image_classifier")
         
         if model is None:
             log_event("Failed to load CoreML classifier, falling back to OpenCV")
-            # In a real implementation, we'd call the OpenCV classifier here
             return None
             
         # Load and preprocess the image for the model
         img = Image.open(image_path)
         img = img.resize((224, 224))  # Resize to model input size
-        img_array = np.array(img)
         
-        # Make prediction
-        # Note: In a real implementation, we'd properly convert the prediction to our format
-        # For this example, we're returning a mock result
+        # Only use numpy if CoreML is available
+        if COREML_AVAILABLE:
+            img_array = np.array(img)
+            
+            # Note: In a real implementation with full CoreML support,
+            # we would make model predictions here
+        
+        # For this demo, we'll just simulate a CoreML result
         log_event(f"CoreML image classification complete for {image_path}")
         
-        # Return mock result - in a real app, this would use the actual prediction
+        # Simulated result that would normally come from CoreML
         return {
-            "image_type": "portrait",  # This would be based on the actual prediction
+            "image_type": "portrait",  # This would be from actual prediction
             "confidence": 0.95,
             "features": {
                 "face_count": 1,
@@ -168,25 +191,34 @@ def detect_objects_with_coreml(image_path):
     Returns:
         dict: Detected objects with their positions and confidence scores
     """
+    # First check if CoreML is available
+    if not COREML_AVAILABLE:
+        log_event("CoreML not available for object detection, falling back to OpenCV")
+        return None
+        
     try:
         # Try to get the object detector model
         model = convert_to_coreml_model("object_detector")
         
         if model is None:
             log_event("Failed to load CoreML object detector, falling back to OpenCV")
-            # In a real implementation, we'd call the OpenCV object detector here
             return None
             
         # Load and preprocess the image for the model
         img = Image.open(image_path)
         img = img.resize((416, 416))  # Resize to model input size
-        img_array = np.array(img)
         
-        # Make prediction
-        # Note: In a real implementation, we'd properly convert the prediction to our format
+        # Only use numpy if CoreML is available
+        if COREML_AVAILABLE:
+            img_array = np.array(img)
+            
+            # Note: In a real implementation with full CoreML support,
+            # we would make model predictions here
+        
+        # For this demo, we'll just simulate a CoreML result
         log_event(f"CoreML object detection complete for {image_path}")
         
-        # Return mock result - in a real app, this would use the actual prediction
+        # Simulated result that would normally come from CoreML
         return {
             "items": [
                 {"label": "person", "confidence": 0.95, "box": [10, 10, 100, 200]},
@@ -209,7 +241,11 @@ def extract_text_with_coreml(image_path):
     Returns:
         dict: Extracted text content
     """
-    # Note: CoreML's Vision framework can do OCR, but requires specific setup
-    # For this implementation, we'll return None to fall back to existing OCR
+    # First check if CoreML is available
+    if not COREML_AVAILABLE:
+        log_event("CoreML not available for text extraction, falling back to standard OCR")
+        return None
+        
+    # Even with CoreML available, we're not implementing OCR with it in this demo
     log_event("CoreML text extraction not implemented, using standard OCR")
     return None
