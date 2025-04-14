@@ -120,7 +120,12 @@ def is_likely_screenshot(filename, image):
                     std_dev = variance ** 0.5
                     row_uniformity.append(std_dev < 30)  # Low std dev = uniform
             
-            has_uniform_top = sum(row_uniformity) / len(row_uniformity) > 0.7 if row_uniformity else False
+            # Initialize with a default value
+            has_uniform_top = False
+            
+            # Calculate uniformity if we have data
+            if row_uniformity:
+                has_uniform_top = sum(row_uniformity) / len(row_uniformity) > 0.7
             
             if has_uniform_top and mobile_match:
                 # Increased likelihood it's a mobile screenshot
