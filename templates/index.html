@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VisualStruct - Document Analysis</title>
+    <link href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css" rel="stylesheet">
+    <style>
+        .dropzone {
+            border: 2px dashed var(--bs-border-color);
+            border-radius: 5px;
+            padding: 3rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            background-color: var(--bs-dark);
+        }
+        
+        .dropzone.highlight {
+            border-color: var(--bs-primary);
+            background-color: rgba(var(--bs-primary-rgb), 0.1);
+        }
+        
+        .result-container {
+            display: none;
+            margin-top: 2rem;
+        }
+        
+        .loading-spinner {
+            display: none;
+            text-align: center;
+            margin: 2rem 0;
+        }
+        
+        .progress {
+            height: 0.5rem;
+        }
+        
+        .document-preview {
+            max-height: 400px;
+            max-width: 100%;
+            object-fit: contain;
+            margin-bottom: 1rem;
+        }
+        
+        .text-region {
+            position: absolute;
+            border: 2px solid rgba(var(--bs-success-rgb), 0.7);
+            background-color: rgba(var(--bs-success-rgb), 0.2);
+            pointer-events: none;
+        }
+        
+        .object-region {
+            position: absolute;
+            border: 2px solid rgba(var(--bs-info-rgb), 0.7);
+            background-color: rgba(var(--bs-info-rgb), 0.2);
+            pointer-events: none;
+        }
+        
+        .preview-container {
+            position: relative;
+            margin-bottom: 1.5rem;
+        }
+        
+        .object-badge {
+            font-size: 0.75rem;
+            padding: 0.2rem 0.5rem;
+        }
+        
+        pre {
+            background-color: var(--bs-gray-800);
+            padding: 1rem;
+            border-radius: 5px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .nav-pills .nav-link.active {
+            background-color: var(--bs-secondary);
+        }
+        
+        .file-info {
+            font-size: 0.875rem;
+        }
+        
+        .content-header {
+            border-bottom: 1px solid var(--bs-gray-700);
+            padding-bottom: 0.5rem;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container py-4">
+        <header class="pb-3 mb-4 border-bottom">
+            <div class="d-flex align-items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" fill="currentColor" class="bi bi-file-earmark-text me-2 text-primary" viewBox="0 0 16 16">
+                    <path d="M5.5 7a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1h-5zM5 9.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5zm0 2a.5.5 0 0 1 .5-.5h2a.5.5 0 0 1 0 1h-2a.5.5 0 0 1-.5-.5z"/>
+                    <path d="M9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4.5L9.5 0zm0 1v2A1.5 1.5 0 0 0 11 4.5h2V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h5.5z"/>
+                </svg>
+                <h1 class="fs-4 mb-0">VisualStruct</h1>
+                <span class="ms-2 badge bg-secondary">Document Analysis</span>
+            </div>
+            <p class="text-muted mt-2 mb-0">Upload any document or image to analyze its structure and extract information</p>
+        </header>
+
+        <div class="row g-4">
+            <div class="col-lg-8 mx-auto">
+                <!-- Upload Section -->
+                <div class="upload-container">
+                    <div class="dropzone" id="upload-dropzone">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="currentColor" class="bi bi-cloud-arrow-up-fill mb-3 text-secondary" viewBox="0 0 16 16">
+                            <path d="M8 2a5.53 5.53 0 0 0-3.594 1.342c-.766.66-1.321 1.52-1.464 2.383C1.266 6.095 0 7.555 0 9.318 0 11.366 1.708 13 3.781 13h8.906C14.502 13 16 11.57 16 9.773c0-1.636-1.242-2.969-2.834-3.194C12.923 3.999 10.69 2 8 2zm2.354 5.146a.5.5 0 0 1-.708.708L8.5 6.707V10.5a.5.5 0 0 1-1 0V6.707L6.354 7.854a.5.5 0 1 1-.708-.708l2-2a.5.5 0 0 1 .708 0l2 2z"/>
+                        </svg>
+                        <h5>Drag & Drop Files Here</h5>
+                        <p class="text-muted">or</p>
+                        <div>
+                            <label for="file-upload" class="btn btn-outline-primary">
+                                Browse Files
+                            </label>
+                            <input id="file-upload" type="file" style="display: none;" accept="image/*">
+                        </div>
+                        <p class="text-muted mt-3 small">Supported formats: PNG, JPEG, JPG, GIF, BMP</p>
+                    </div>
+                </div>
+
+                <!-- Loading Spinner -->
+                <div class="loading-spinner" id="loading-indicator">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-3">Analyzing your document...</p>
+                    <div class="progress w-75 mx-auto mt-3">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 100%"></div>
+                    </div>
+                </div>
+
+                <!-- Results Section -->
+                <div class="result-container" id="result-container">
+                    <div class="card">
+                        <div class="card-header">
+                            <ul class="nav nav-pills card-header-pills" id="result-tabs" role="tablist">
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link active" id="summary-tab" data-bs-toggle="tab" data-bs-target="#summary" type="button" role="tab" aria-controls="summary" aria-selected="true">Summary</button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link" id="text-tab" data-bs-toggle="tab" data-bs-target="#text" type="button" role="tab" aria-controls="text" aria-selected="false">Text</button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link" id="objects-tab" data-bs-toggle="tab" data-bs-target="#objects" type="button" role="tab" aria-controls="objects" aria-selected="false">Objects</button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link" id="raw-tab" data-bs-toggle="tab" data-bs-target="#raw" type="button" role="tab" aria-controls="raw" aria-selected="false">Raw Data</button>
+                                </li>
+                            </ul>
+                        </div>
+                        <div class="card-body">
+                            <div class="tab-content" id="result-tab-content">
+                                <!-- Summary Tab -->
+                                <div class="tab-pane fade show active" id="summary" role="tabpanel" aria-labelledby="summary-tab">
+                                    <div class="preview-container text-center mb-4" id="image-preview-container">
+                                        <img src="" alt="Document Preview" class="document-preview" id="document-preview">
+                                    </div>
+                                    
+                                    <div class="row mb-4">
+                                        <div class="col-md-6">
+                                            <div class="card h-100">
+                                                <div class="card-body">
+                                                    <h5 class="card-title content-header">Document Info</h5>
+                                                    <div class="file-info">
+                                                        <p><strong>File Name:</strong> <span id="summary-filename"></span></p>
+                                                        <p><strong>Document Type:</strong> <span id="summary-doctype"></span></p>
+                                                        <p><strong>Dimensions:</strong> <span id="summary-dimensions"></span></p>
+                                                        <p><strong>File Size:</strong> <span id="summary-filesize"></span></p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="card h-100">
+                                                <div class="card-body">
+                                                    <h5 class="card-title content-header">Content Analysis</h5>
+                                                    <div class="file-info">
+                                                        <p><strong>Description:</strong> <span id="summary-description"></span></p>
+                                                        <p><strong>Words Detected:</strong> <span id="summary-wordcount"></span></p>
+                                                        <p><strong>Objects Detected:</strong> <span id="summary-objectcount"></span></p>
+                                                        <div id="summary-warnings"></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <h5 class="content-header">Content Summary</h5>
+                                    <p id="text-summary"></p>
+                                </div>
+                                
+                                <!-- Text Tab -->
+                                <div class="tab-pane fade" id="text" role="tabpanel" aria-labelledby="text-tab">
+                                    <div class="preview-container" id="text-preview-container">
+                                        <img src="" alt="Document Preview" class="document-preview" id="text-document-preview">
+                                        <!-- Text regions will be added here dynamically -->
+                                    </div>
+                                    
+                                    <h5 class="content-header">Detected Text</h5>
+                                    <div id="text-content"></div>
+                                </div>
+                                
+                                <!-- Objects Tab -->
+                                <div class="tab-pane fade" id="objects" role="tabpanel" aria-labelledby="objects-tab">
+                                    <div class="preview-container" id="objects-preview-container">
+                                        <img src="" alt="Document Preview" class="document-preview" id="objects-document-preview">
+                                        <!-- Object regions will be added here dynamically -->
+                                    </div>
+                                    
+                                    <h5 class="content-header">Detected Objects</h5>
+                                    <div id="objects-content"></div>
+                                </div>
+                                
+                                <!-- Raw Data Tab -->
+                                <div class="tab-pane fade" id="raw" role="tabpanel" aria-labelledby="raw-tab">
+                                    <h5 class="content-header">Raw JSON Data</h5>
+                                    <pre id="raw-data"></pre>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-footer text-center">
+                            <button class="btn btn-primary" id="analyze-new">Analyze New Document</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="pt-3 mt-4 text-center border-top text-muted">
+            <small>VisualStruct &copy; 2025 - Powered by DeepSeek-style vision-language analysis</small>
+        </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const dropzone = document.getElementById('upload-dropzone');
+            const fileUpload = document.getElementById('file-upload');
+            const loadingIndicator = document.getElementById('loading-indicator');
+            const resultContainer = document.getElementById('result-container');
+            const analyzeNewBtn = document.getElementById('analyze-new');
+            const uploadContainer = document.querySelector('.upload-container');
+            
+            // Preview elements
+            const documentPreview = document.getElementById('document-preview');
+            const textDocumentPreview = document.getElementById('text-document-preview');
+            const objectsDocumentPreview = document.getElementById('objects-document-preview');
+            
+            // Summary elements
+            const summaryFilename = document.getElementById('summary-filename');
+            const summaryDoctype = document.getElementById('summary-doctype');
+            const summaryDimensions = document.getElementById('summary-dimensions');
+            const summaryFilesize = document.getElementById('summary-filesize');
+            const summaryDescription = document.getElementById('summary-description');
+            const summaryWordcount = document.getElementById('summary-wordcount');
+            const summaryObjectcount = document.getElementById('summary-objectcount');
+            const summaryWarnings = document.getElementById('summary-warnings');
+            const textSummary = document.getElementById('text-summary');
+            
+            // Content elements
+            const textContent = document.getElementById('text-content');
+            const objectsContent = document.getElementById('objects-content');
+            const rawData = document.getElementById('raw-data');
+            
+            // Preview containers
+            const textPreviewContainer = document.getElementById('text-preview-container');
+            const objectsPreviewContainer = document.getElementById('objects-preview-container');
+            
+            // Drag and drop handling
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, preventDefaults, false);
+            });
+            
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropzone.addEventListener(eventName, highlight, false);
+            });
+            
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, unhighlight, false);
+            });
+            
+            function highlight() {
+                dropzone.classList.add('highlight');
+            }
+            
+            function unhighlight() {
+                dropzone.classList.remove('highlight');
+            }
+            
+            // Handle file drop
+            dropzone.addEventListener('drop', handleDrop, false);
+            
+            function handleDrop(e) {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                
+                if (files.length > 0) {
+                    handleFiles(files[0]);
+                }
+            }
+            
+            // Handle file selection
+            fileUpload.addEventListener('change', function() {
+                if (this.files.length > 0) {
+                    handleFiles(this.files[0]);
+                }
+            });
+            
+            function handleFiles(file) {
+                // Show loading indicator
+                uploadContainer.style.display = 'none';
+                loadingIndicator.style.display = 'block';
+                
+                // Create FormData
+                const formData = new FormData();
+                formData.append('file', file);
+                
+                // Upload file
+                fetch('/upload/', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    // Hide loading indicator
+                    loadingIndicator.style.display = 'none';
+                    
+                    // Display results
+                    displayResults(data, file);
+                    
+                    // Show result container
+                    resultContainer.style.display = 'block';
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Error processing document: ' + error.message);
+                    
+                    // Hide loading indicator and show upload container again
+                    loadingIndicator.style.display = 'none';
+                    uploadContainer.style.display = 'block';
+                });
+            }
+            
+            function displayResults(data, file) {
+                // Store raw data
+                rawData.textContent = JSON.stringify(data, null, 2);
+                
+                // Create object URL for preview
+                const objectUrl = URL.createObjectURL(file);
+                documentPreview.src = objectUrl;
+                textDocumentPreview.src = objectUrl;
+                objectsDocumentPreview.src = objectUrl;
+                
+                // Fill summary info
+                const metadata = data.metadata;
+                summaryFilename.textContent = metadata.filename;
+                summaryDoctype.textContent = metadata.document_type || 'Unknown';
+                summaryDimensions.textContent = `${metadata.width} × ${metadata.height} px`;
+                summaryFilesize.textContent = formatFileSize(metadata.size);
+                
+                // Content analysis
+                const summary = data.summary;
+                summaryDescription.textContent = summary.description || 'No description available';
+                summaryWordcount.textContent = summary.word_count || 0;
+                summaryObjectcount.textContent = summary.object_count || 0;
+                
+                // Display warnings
+                summaryWarnings.innerHTML = '';
+                if (data.warnings && data.warnings.contains_sensitive_info) {
+                    summaryWarnings.innerHTML = `
+                        <div class="alert alert-warning mt-3 mb-0" role="alert">
+                            <strong>Warning:</strong> This document may contain sensitive information.
+                        </div>
+                    `;
+                }
+                
+                // Text summary
+                textSummary.textContent = data.text_content.text_summary || 'No text detected';
+                
+                // Display text content
+                displayTextContent(data.text_content, metadata);
+                
+                // Display object content
+                displayObjectContent(data.visual_content, metadata);
+            }
+            
+            function displayTextContent(textData, metadata) {
+                // Clear previous content
+                textContent.innerHTML = '';
+                
+                // Remove existing text regions
+                const existingRegions = textPreviewContainer.querySelectorAll('.text-region');
+                existingRegions.forEach(region => region.remove());
+                
+                // Get detected text
+                const detectedText = textData.detected_text || [];
+                
+                if (detectedText.length === 0) {
+                    textContent.innerHTML = '<p class="text-muted">No text detected in this document.</p>';
+                    return;
+                }
+                
+                // Create text content list
+                const textList = document.createElement('ul');
+                textList.className = 'list-group';
+                
+                // Image dimensions
+                const imgWidth = metadata.width;
+                const imgHeight = metadata.height;
+                
+                // Create a region for each text element
+                detectedText.forEach((item, index) => {
+                    // Create text list item
+                    const listItem = document.createElement('li');
+                    listItem.className = 'list-group-item d-flex justify-content-between align-items-start';
+                    
+                    const contentDiv = document.createElement('div');
+                    contentDiv.className = 'ms-2 me-auto';
+                    
+                    const contentText = document.createElement('div');
+                    contentText.textContent = item.text;
+                    
+                    const confidenceText = document.createElement('small');
+                    confidenceText.className = 'text-muted';
+                    confidenceText.textContent = `Confidence: ${Math.round(item.confidence * 100)}%`;
+                    
+                    contentDiv.appendChild(contentText);
+                    contentDiv.appendChild(confidenceText);
+                    
+                    const badge = document.createElement('span');
+                    badge.className = 'badge bg-primary rounded-pill';
+                    badge.textContent = index + 1;
+                    
+                    listItem.appendChild(contentDiv);
+                    listItem.appendChild(badge);
+                    textList.appendChild(listItem);
+                    
+                    // Create highlight region on the image
+                    if (item.position && item.position.length === 4) {
+                        // Create region element
+                        const region = document.createElement('div');
+                        region.className = 'text-region';
+                        
+                        // Get region position relative to the image
+                        const previewImg = textDocumentPreview;
+                        const imgRect = previewImg.getBoundingClientRect();
+                        const scaleX = previewImg.clientWidth / imgWidth;
+                        const scaleY = previewImg.clientHeight / imgHeight;
+                        
+                        // Calculate region position (convert from normalized)
+                        const positions = item.position;
+                        const minX = Math.min(...positions.map(p => p[0])) * imgWidth * scaleX;
+                        const minY = Math.min(...positions.map(p => p[1])) * imgHeight * scaleY;
+                        const maxX = Math.max(...positions.map(p => p[0])) * imgWidth * scaleX;
+                        const maxY = Math.max(...positions.map(p => p[1])) * imgHeight * scaleY;
+                        
+                        // Set region properties
+                        region.style.left = `${minX}px`;
+                        region.style.top = `${minY}px`;
+                        region.style.width = `${maxX - minX}px`;
+                        region.style.height = `${maxY - minY}px`;
+                        
+                        // Add label
+                        const label = document.createElement('span');
+                        label.className = 'badge bg-success position-absolute';
+                        label.style.top = '0';
+                        label.style.left = '0';
+                        label.style.transform = 'translate(-50%, -50%)';
+                        label.textContent = index + 1;
+                        
+                        region.appendChild(label);
+                        textPreviewContainer.appendChild(region);
+                    }
+                });
+                
+                textContent.appendChild(textList);
+                
+                // Wait for image to load before positioning regions
+                textDocumentPreview.onload = function() {
+                    // Reposition text regions after image loads
+                    const regions = textPreviewContainer.querySelectorAll('.text-region');
+                    regions.forEach(region => {
+                        const rect = region.getBoundingClientRect();
+                        region.style.width = `${rect.width}px`;
+                        region.style.height = `${rect.height}px`;
+                    });
+                };
+            }
+            
+            function displayObjectContent(objectData, metadata) {
+                // Clear previous content
+                objectsContent.innerHTML = '';
+                
+                // Remove existing object regions
+                const existingRegions = objectsPreviewContainer.querySelectorAll('.object-region');
+                existingRegions.forEach(region => region.remove());
+                
+                // Get detected objects
+                const detectedObjects = objectData.detected_objects || [];
+                
+                if (detectedObjects.length === 0) {
+                    objectsContent.innerHTML = '<p class="text-muted">No objects detected in this document.</p>';
+                    return;
+                }
+                
+                // Create object content list
+                const objectList = document.createElement('ul');
+                objectList.className = 'list-group';
+                
+                // Image dimensions
+                const imgWidth = metadata.width;
+                const imgHeight = metadata.height;
+                
+                // Create a region for each object
+                detectedObjects.forEach((item, index) => {
+                    // Create object list item
+                    const listItem = document.createElement('li');
+                    listItem.className = 'list-group-item d-flex justify-content-between align-items-start';
+                    
+                    const contentDiv = document.createElement('div');
+                    contentDiv.className = 'ms-2 me-auto';
+                    
+                    const contentText = document.createElement('div');
+                    contentText.textContent = `${item.type.charAt(0).toUpperCase() + item.type.slice(1)}`;
+                    
+                    const confidenceText = document.createElement('small');
+                    confidenceText.className = 'text-muted';
+                    confidenceText.textContent = `Confidence: ${Math.round(item.confidence * 100)}%`;
+                    
+                    contentDiv.appendChild(contentText);
+                    contentDiv.appendChild(confidenceText);
+                    
+                    const badge = document.createElement('span');
+                    badge.className = 'badge bg-info rounded-pill';
+                    badge.textContent = index + 1;
+                    
+                    listItem.appendChild(contentDiv);
+                    listItem.appendChild(badge);
+                    objectList.appendChild(listItem);
+                    
+                    // Create highlight region on the image
+                    if (item.position) {
+                        // Create region element
+                        const region = document.createElement('div');
+                        region.className = 'object-region';
+                        
+                        // Get region position relative to the image
+                        const previewImg = objectsDocumentPreview;
+                        const imgRect = previewImg.getBoundingClientRect();
+                        const scaleX = previewImg.clientWidth / imgWidth;
+                        const scaleY = previewImg.clientHeight / imgHeight;
+                        
+                        // Calculate region position from normalized coordinates
+                        const x = item.position.x * imgWidth * scaleX;
+                        const y = item.position.y * imgHeight * scaleY;
+                        const width = item.position.width * imgWidth * scaleX;
+                        const height = item.position.height * imgHeight * scaleY;
+                        
+                        // Set region properties
+                        region.style.left = `${x}px`;
+                        region.style.top = `${y}px`;
+                        region.style.width = `${width}px`;
+                        region.style.height = `${height}px`;
+                        
+                        // Add label
+                        const label = document.createElement('span');
+                        label.className = 'badge bg-info position-absolute object-badge';
+                        label.style.top = '0';
+                        label.style.left = '0';
+                        label.style.transform = 'translate(-50%, -50%)';
+                        label.textContent = index + 1;
+                        
+                        region.appendChild(label);
+                        objectsPreviewContainer.appendChild(region);
+                    }
+                });
+                
+                objectsContent.appendChild(objectList);
+                
+                // Wait for image to load before positioning regions
+                objectsDocumentPreview.onload = function() {
+                    // Reposition object regions after image loads
+                    const regions = objectsPreviewContainer.querySelectorAll('.object-region');
+                    regions.forEach(region => {
+                        const rect = region.getBoundingClientRect();
+                        region.style.width = `${rect.width}px`;
+                        region.style.height = `${rect.height}px`;
+                    });
+                };
+            }
+            
+            // Analyze new document button
+            analyzeNewBtn.addEventListener('click', function() {
+                resultContainer.style.display = 'none';
+                uploadContainer.style.display = 'block';
+                
+                // Reset form
+                fileUpload.value = '';
+            });
+            
+            // Helper function to format file size
+            function formatFileSize(bytes) {
+                if (bytes === 0) return '0 Bytes';
+                
+                const k = 1024;
+                const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+            }
+        });
+    </script>
+</body>
+</html>
