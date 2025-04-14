@@ -1042,64 +1042,126 @@ def handle_upload():
         if not file_type.startswith('image/'):
             return jsonify({"error": "Please upload an image file"}), 400
         
-        # Save to temporary file to avoid memory issues
-        secure_name = secure_filename(file.filename)
-        temp_path = os.path.join('/tmp', secure_name)
-        file.save(temp_path)
-        
-        # Size validation
-        file_size = os.path.getsize(temp_path)
-        file_size_mb = file_size / (1024 * 1024)
-        
-        if file_size_mb > MAX_SIZE_MB:
-            return jsonify({
-                "error": f"File exceeds max size of {MAX_SIZE_MB}MB",
-                "detail": f"Your file is {file_size_mb:.2f}MB"
-            }), 413
-        
-        # Image processing
         try:
-            # Open and preprocess image
-            image = Image.open(temp_path).convert("RGB")
-            original_width, original_height = image.size
+            # Save to temporary file to avoid memory issues with streaming
+            import uuid
+            import time
             
-            # Auto-rotate based on EXIF data
-            image = ImageOps.exif_transpose(image)
+            # Generate a unique filename to avoid collisions
+            unique_id = str(uuid.uuid4())
+            timestamp = int(time.time())
+            file_ext = os.path.splitext(secure_filename(file.filename))[1]
+            secure_name = f"upload_{timestamp}_{unique_id}{file_ext}"
             
-            # Resize to max resolution while maintaining aspect ratio
-            image.thumbnail(MAX_RESOLUTION)
-            new_width, new_height = image.size
+            temp_path = os.path.join('/tmp', secure_name)
             
-            # Core processing
-            text_data = extract_text(image)
-            object_data = detect_objects(image)
+            # Save the file in chunks to avoid memory issues
+            chunk_size = 4096  # 4KB chunks
+            with open(temp_path, 'wb') as f:
+                chunk = file.stream.read(chunk_size)
+                while chunk:
+                    f.write(chunk)
+                    chunk = file.stream.read(chunk_size)
             
-            # Format results
-            structured = format_output(image, text_data, object_data)
+            # Size validation
+            file_size = os.path.getsize(temp_path)
+            file_size_mb = file_size / (1024 * 1024)
             
-            # Add metadata
-            structured["metadata"].update({
-                "filename": file.filename,
-                "size": file_size,
-                "width": new_width,
-                "height": new_height,
-                "original_width": original_width,
-                "original_height": original_height,
-                "original_size": file_size,
-                "processed_size": new_width * new_height * 3  # Approximate size after processing
-            })
+            if file_size_mb > MAX_SIZE_MB:
+                return jsonify({
+                    "error": f"File exceeds max size of {MAX_SIZE_MB}MB",
+                    "detail": f"Your file is {file_size_mb:.2f}MB"
+                }), 413
             
-            return jsonify(structured)
-            
+            # Image processing
+            try:
+                from PIL import UnidentifiedImageError
+                
+                # Open and preprocess image - with additional error handling
+                try:
+                    image = Image.open(temp_path)
+                    if image.mode != 'RGB':
+                        image = image.convert("RGB")
+                except UnidentifiedImageError:
+                    return jsonify({
+                        "error": "Invalid image format",
+                        "detail": "The file could not be identified as a valid image"
+                    }), 400
+                
+                original_width, original_height = image.size
+                
+                # Auto-rotate based on EXIF data
+                try:
+                    image = ImageOps.exif_transpose(image)
+                except Exception as e:
+                    # Continue even if EXIF processing fails
+                    print(f"EXIF processing error: {str(e)}")
+                
+                # Resize to max resolution while maintaining aspect ratio
+                image.thumbnail(MAX_RESOLUTION)
+                new_width, new_height = image.size
+                
+                # Core processing with granular error handling
+                try:
+                    text_data = extract_text(image)
+                except Exception as e:
+                    print(f"Text extraction error: {str(e)}")
+                    text_data = {"error": str(e), "content": ""}
+                
+                try:
+                    object_data = detect_objects(image)
+                except Exception as e:
+                    print(f"Object detection error: {str(e)}")
+                    object_data = {"error": str(e), "items": []}
+                
+                # Format results
+                try:
+                    structured = format_output(image, text_data, object_data)
+                except Exception as e:
+                    print(f"Result formatting error: {str(e)}")
+                    structured = {
+                        "metadata": {"image_type": "unknown"},
+                        "summary": {"description": "Processing error occurred"},
+                        "text": text_data,
+                        "objects": object_data
+                    }
+                
+                # Add metadata
+                structured["metadata"].update({
+                    "filename": file.filename,
+                    "size": file_size,
+                    "width": new_width,
+                    "height": new_height,
+                    "original_width": original_width,
+                    "original_height": original_height,
+                    "original_size": file_size,
+                    "processed_size": new_width * new_height * 3  # Approximate size after processing
+                })
+                
+                return jsonify(structured)
+                
+            except Exception as e:
+                import traceback
+                print(f"Image processing error: {str(e)}")
+                print(traceback.format_exc())
+                return jsonify({
+                    "error": "Image processing failed",
+                    "detail": str(e)
+                }), 500
+                
         except Exception as e:
-            print(f"Image processing error: {str(e)}")
+            import traceback
+            print(f"File handling error: {str(e)}")
+            print(traceback.format_exc())
             return jsonify({
-                "error": "Image processing failed",
+                "error": "File handling failed",
                 "detail": str(e)
             }), 500
             
     except Exception as e:
+        import traceback
         print(f"Upload error: {str(e)}")
+        print(traceback.format_exc())
         return jsonify({
             "error": "Upload failed",
             "detail": str(e)
