@@ -822,7 +822,12 @@ def index():
                 // Format text content for display
                 function formatTextContent(text) {
                     if (!text) return '<p><em>No text detected</em></p>';
-                    return text.split('\n').map(line => `<p>${line}</p>`).join('');
+                    // Handle text as a string
+                    if (typeof text === 'string') {
+                        return text.split('\n').map(line => `<p>${line}</p>`).join('');
+                    }
+                    // If it's not a string, just return a placeholder
+                    return '<p><em>Content available in structured format</em></p>';
                 }
                 
                 // Reset UI to initial state
@@ -873,7 +878,7 @@ def handle_upload():
             
         # File type validation
         file_type = file.content_type
-        if not file_type.startswith('image/'):
+        if not file_type or not file_type.startswith('image/'):
             logger.warning(f"Invalid file type: {file_type}")
             return jsonify({"error": "Please upload an image file"}), 400
             
