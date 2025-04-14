@@ -235,11 +235,12 @@ def index():
             
             .loading-progress {
                 width: 80%;
-                height: 6px;
+                height: 8px;
                 background-color: rgba(255,255,255,0.1);
                 border-radius: 10px;
-                margin: 1rem auto;
+                margin: 1.5rem auto;
                 overflow: hidden;
+                position: relative;
             }
             
             .progress-bar {
@@ -247,16 +248,91 @@ def index():
                 width: 0%;
                 background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
                 border-radius: 10px;
-                transition: width 0.5s ease;
-                animation: progress-animation 2.5s infinite ease-in-out;
+                transition: width 0.5s cubic-bezier(0.1, 0.7, 0.6, 1);
+                position: relative;
+                overflow: hidden;
             }
             
-            @keyframes progress-animation {
-                0% { width: 5%; }
-                50% { width: 70%; }
-                70% { width: 80%; }
-                90% { width: 90%; }
-                100% { width: 95%; }
+            .progress-bar::after {
+                content: '';
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: linear-gradient(
+                    90deg,
+                    rgba(255, 255, 255, 0) 0%,
+                    rgba(255, 255, 255, 0.4) 50%,
+                    rgba(255, 255, 255, 0) 100%
+                );
+                width: 75%;
+                animation: shimmer 1.5s infinite;
+                transform: skewX(-20deg);
+            }
+            
+            @keyframes shimmer {
+                0% { transform: translateX(-150%) skewX(-20deg); }
+                100% { transform: translateX(150%) skewX(-20deg); }
+            }
+            
+            .upload-steps {
+                display: flex;
+                justify-content: space-between;
+                width: 80%;
+                margin: 0.5rem auto;
+                position: relative;
+            }
+            
+            .upload-step {
+                width: 24px;
+                height: 24px;
+                background-color: rgba(255,255,255,0.1);
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 0.75rem;
+                color: rgba(255,255,255,0.5);
+                position: relative;
+                z-index: 2;
+                transition: all 0.3s ease;
+            }
+            
+            .upload-step.active {
+                background-color: var(--primary-color);
+                color: white;
+                transform: scale(1.2);
+                box-shadow: 0 0 15px rgba(58, 134, 255, 0.5);
+            }
+            
+            .upload-step.completed {
+                background-color: var(--success-color);
+                color: white;
+            }
+            
+            .upload-steps::before {
+                content: '';
+                position: absolute;
+                top: 50%;
+                left: 0;
+                right: 0;
+                height: 2px;
+                background-color: rgba(255,255,255,0.1);
+                z-index: 1;
+                transform: translateY(-50%);
+            }
+            
+            .upload-steps-progress {
+                position: absolute;
+                top: 50%;
+                left: 0;
+                height: 2px;
+                background-color: var(--primary-color);
+                z-index: 1;
+                transform: translateY(-50%);
+                transition: width 0.5s cubic-bezier(0.1, 0.7, 0.6, 1);
+                width: 0%;
             }
             
             @keyframes spin {
@@ -401,6 +477,17 @@ def index():
                 <div class="loading-progress">
                     <div class="progress-bar"></div>
                 </div>
+                
+                <!-- New upload steps component -->
+                <div class="upload-steps" id="upload-steps">
+                    <div class="upload-step" data-step="1">1</div>
+                    <div class="upload-step" data-step="2">2</div>
+                    <div class="upload-step" data-step="3">3</div>
+                    <div class="upload-step" data-step="4">4</div>
+                    <div class="upload-step" data-step="5">5</div>
+                    <div class="upload-steps-progress" id="steps-progress"></div>
+                </div>
+                
                 <p class="upload-hint">This may take a few moments depending on file size</p>
                 <p class="upload-hint">VisualStruct HD handles images up to 30MB</p>
             </div>
@@ -568,6 +655,24 @@ def index():
                         { percent: 98, message: 'Almost done... (98%)' }
                     ];
                     
+                    // Get step elements
+                    const uploadSteps = document.querySelectorAll('.upload-step');
+                    const stepsProgress = document.getElementById('steps-progress');
+                    
+                    // Define step meanings
+                    const stepMeanings = [
+                        "Upload", 
+                        "Validate", 
+                        "Process", 
+                        "Analyze", 
+                        "Results"
+                    ];
+                    
+                    // Add tooltips to steps
+                    uploadSteps.forEach((step, index) => {
+                        step.setAttribute('title', stepMeanings[index]);
+                    });
+                    
                     // Function to update progress
                     let currentStep = 0;
                     let progressInterval;
@@ -575,8 +680,32 @@ def index():
                     const updateProgress = () => {
                         if (currentStep < totalSteps) {
                             const stepInfo = simulatedProgressSteps[currentStep];
+                            
+                            // Update progress bar
                             progressBar.style.width = `${stepInfo.percent}%`;
                             progressText.textContent = stepInfo.message;
+                            
+                            // Calculate which step we're on (1-5)
+                            const stepNumber = Math.min(5, Math.ceil((stepInfo.percent / 100) * 5));
+                            
+                            // Update step indicators
+                            uploadSteps.forEach((step, index) => {
+                                // Clear all classes first
+                                step.classList.remove('active', 'completed');
+                                
+                                // Add appropriate class
+                                if (index + 1 < stepNumber) {
+                                    step.classList.add('completed');
+                                } else if (index + 1 === stepNumber) {
+                                    step.classList.add('active');
+                                }
+                            });
+                            
+                            // Update progress line width
+                            const progressWidth = ((stepNumber - 1) / 4 * 100) + 
+                                                ((stepInfo.percent % 20) / 20) * (100 / 4);
+                            stepsProgress.style.width = `${progressWidth}%`;
+                            
                             currentStep++;
                         } else {
                             clearInterval(progressInterval);
@@ -607,6 +736,18 @@ def index():
                         progressBar.style.width = '100%';
                         progressText.textContent = 'Complete! (100%)';
                         
+                        // Mark all steps as completed
+                        uploadSteps.forEach(step => {
+                            step.classList.remove('active');
+                            step.classList.add('completed');
+                            
+                            // Add a success animation
+                            step.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/></svg>';
+                        });
+                        
+                        // Complete the progress line
+                        stepsProgress.style.width = '100%';
+                        
                         // Short delay before showing results
                         setTimeout(() => {
                             // Hide loading screen
@@ -614,15 +755,44 @@ def index():
                             
                             // Display results
                             displayResults(data);
-                        }, 500);
+                        }, 1000);
                     })
                     .catch(error => {
-                        // Hide loading screen
-                        loadingContainer.style.display = 'none';
+                        // Show error state on the progress bar
+                        progressBar.style.width = '100%';
+                        progressBar.style.background = 'linear-gradient(90deg, #ff3d3d, #ff9b9b)';
+                        progressText.textContent = 'Error: ' + (error.message || 'Failed to process file');
                         
-                        // Show form again with error
-                        uploadForm.style.display = 'block';
-                        showError(error.message || 'Failed to process file');
+                        // Mark some steps as error
+                        let errorStep = Math.ceil(Math.random() * 2) + 2; // Random step between 3-4
+                        
+                        uploadSteps.forEach((step, index) => {
+                            if (index < 2) {
+                                // First two steps completed successfully
+                                step.classList.remove('active');
+                                step.classList.add('completed');
+                                step.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425a.267.267 0 0 1 .02-.022z"/></svg>';
+                            } else if (index === errorStep) {
+                                // This is the error step
+                                step.classList.remove('active', 'completed');
+                                step.style.backgroundColor = '#ff3d3d';
+                                step.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z"/></svg>';
+                            }
+                        });
+                        
+                        // Update progress line to the error step
+                        stepsProgress.style.width = `${(errorStep / 4) * 100}%`;
+                        stepsProgress.style.backgroundColor = '#ff3d3d';
+                        
+                        // Delay before showing form again
+                        setTimeout(() => {
+                            // Hide loading screen
+                            loadingContainer.style.display = 'none';
+                            
+                            // Show form again with error
+                            uploadForm.style.display = 'block';
+                            showError(error.message || 'Failed to process file');
+                        }, 2000);
                     });
                 });
                 
