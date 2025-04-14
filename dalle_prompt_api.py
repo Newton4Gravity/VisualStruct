@@ -1,0 +1,383 @@
+from flask import Blueprint, request, jsonify, send_file, render_template_string
+import os
+import json
+import tempfile
+from datetime import datetime
+from image_handler import resize_image, get_image_metadata, is_supported_format
+from prompt_generator import generate_dalle_prompt, custom_prompt_for_portrait
+from PIL import Image, ImageDraw, ImageFont
+
+# Create uploads directory
+UPLOAD_FOLDER = "uploads"
+PROMPT_FOLDER = "prompts"
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+os.makedirs(PROMPT_FOLDER, exist_ok=True)
+
+# Create a Blueprint instead of a Flask app
+app = Blueprint('dalle_prompt', __name__)
+
+@app.route('/')
+def prompt_generator_ui():
+    """
+    Render a simple UI for the prompt generator
+    """
+    return render_template_string('''
+    <!DOCTYPE html>
+    <html lang="en" data-bs-theme="dark">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>VisualStruct HD - DALLE Prompt Generator</title>
+        <link href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css" rel="stylesheet">
+        <style>
+            .content-container {
+                max-width: 900px;
+                margin: 0 auto;
+            }
+            .style-selector {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 10px;
+                margin-top: 15px;
+            }
+            .style-option {
+                flex: 1;
+                min-width: 120px;
+                padding: 10px;
+                border-radius: 8px;
+                cursor: pointer;
+                border: 2px solid var(--bs-border-color);
+                text-align: center;
+                transition: all 0.2s ease;
+            }
+            .style-option:hover {
+                background-color: rgba(var(--bs-primary-rgb), 0.1);
+                border-color: var(--bs-primary);
+            }
+            .style-option.selected {
+                background-color: rgba(var(--bs-primary-rgb), 0.2);
+                border-color: var(--bs-primary);
+            }
+            .result-container {
+                margin-top: 25px;
+                display: none;
+            }
+            .prompt-result {
+                padding: 15px;
+                background-color: var(--bs-dark);
+                border-radius: 8px;
+                margin-top: 15px;
+            }
+            .copy-btn {
+                margin-top: 10px;
+            }
+            .preview-img {
+                max-width: 100%;
+                max-height: 300px;
+                margin-top: 15px;
+                border-radius: 8px;
+            }
+            .spinner-border {
+                display: none;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container py-4">
+            <header class="pb-3 mb-4 border-bottom">
+                <div class="d-flex align-items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" fill="currentColor" class="bi bi-palette me-2 text-primary" viewBox="0 0 16 16">
+                        <path d="M8 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm4 3a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM5.5 7a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm.5 6a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/>
+                        <path d="M16 8c0 3.15-1.866 2.585-3.567 2.07C11.42 9.763 10.465 9.473 10 10c-.603.683-.475 1.819-.351 2.92C9.826 14.495 9.996 16 8 16a8 8 0 1 1 8-8zm-8 7c.611 0 .654-.171.655-.176.078-.146.124-.464.07-1.119-.014-.168-.037-.37-.061-.591-.052-.464-.112-1.005-.118-1.462-.01-.707.083-1.61.704-2.314.369-.417.845-.578 1.272-.618.404-.038.812.026 1.16.104.343.077.702.186 1.025.284l.028.008c.346.105.658.199.953.266.653.148.904.083.991.024C14.717 9.38 15 9.161 15 8a7 7 0 1 0-7 7z"/>
+                    </svg>
+                    <h1 class="fs-4 mb-0">VisualStruct HD</h1>
+                    <span class="ms-2 badge bg-secondary">DALLE Prompt Generator</span>
+                </div>
+            </header>
+
+            <div class="content-container">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="card">
+                            <div class="card-body">
+                                <h5 class="card-title">Generate AI Art Prompts</h5>
+                                <p class="card-text">Upload an image and its VisualStruct analysis to generate optimized prompts for AI image generation.</p>
+                                
+                                <form id="promptForm" enctype="multipart/form-data">
+                                    <div class="mb-3">
+                                        <label for="imageUpload" class="form-label">Image</label>
+                                        <input class="form-control" type="file" id="imageUpload" name="image" accept="image/*">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="jsonUpload" class="form-label">Analysis JSON</label>
+                                        <input class="form-control" type="file" id="jsonUpload" name="json_metadata" accept="application/json">
+                                        <div class="form-text">Upload the JSON analysis from VisualStruct</div>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label">Select Style</label>
+                                        <div class="style-selector">
+                                            <div class="style-option selected" data-style="default">
+                                                <div>Default</div>
+                                                <small class="text-muted">Realistic, professional</small>
+                                            </div>
+                                            <div class="style-option" data-style="cinematic">
+                                                <div>Cinematic</div>
+                                                <small class="text-muted">Dramatic lighting</small>
+                                            </div>
+                                            <div class="style-option" data-style="minimal">
+                                                <div>Minimal</div>
+                                                <small class="text-muted">Clean background</small>
+                                            </div>
+                                            <div class="style-option" data-style="ghibli">
+                                                <div>Ghibli</div>
+                                                <small class="text-muted">Whimsical style</small>
+                                            </div>
+                                        </div>
+                                        <input type="hidden" name="style" id="styleInput" value="default">
+                                    </div>
+                                    
+                                    <button type="submit" class="btn btn-primary">
+                                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                        Generate Prompt
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                        
+                        <div class="result-container" id="resultContainer">
+                            <div class="card mt-4">
+                                <div class="card-body">
+                                    <h5 class="card-title">Generated Prompt</h5>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="prompt-result">
+                                                <div id="promptResult" class="font-monospace"></div>
+                                                <button class="btn btn-sm btn-outline-primary copy-btn" onclick="copyPrompt()">Copy to Clipboard</button>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6 text-center">
+                                            <div class="card card-body">
+                                                <p class="text-muted mb-2">Original Image</p>
+                                                <img id="previewImg" class="preview-img" alt="Preview" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            // Style selection
+            document.querySelectorAll('.style-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    document.querySelectorAll('.style-option').forEach(opt => {
+                        opt.classList.remove('selected');
+                    });
+                    this.classList.add('selected');
+                    document.getElementById('styleInput').value = this.dataset.style;
+                });
+            });
+            
+            // Form submission
+            document.getElementById('promptForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const formData = new FormData(this);
+                const spinner = document.querySelector('.spinner-border');
+                const submitBtn = document.querySelector('button[type="submit"]');
+                
+                // Show loading state
+                spinner.style.display = 'inline-block';
+                submitBtn.disabled = true;
+                
+                fetch('/generate_prompt', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    // Hide loading state
+                    spinner.style.display = 'none';
+                    submitBtn.disabled = false;
+                    
+                    // Show results
+                    document.getElementById('promptResult').textContent = data.prompt;
+                    document.getElementById('previewImg').src = data.image_url;
+                    document.getElementById('resultContainer').style.display = 'block';
+                    
+                    // Scroll to results
+                    document.getElementById('resultContainer').scrollIntoView({ behavior: 'smooth' });
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    spinner.style.display = 'none';
+                    submitBtn.disabled = false;
+                    alert('Error generating prompt. Please try again.');
+                });
+            });
+            
+            // Copy prompt to clipboard
+            function copyPrompt() {
+                const promptText = document.getElementById('promptResult').textContent;
+                navigator.clipboard.writeText(promptText).then(() => {
+                    const copyBtn = document.querySelector('.copy-btn');
+                    copyBtn.textContent = 'Copied!';
+                    setTimeout(() => {
+                        copyBtn.textContent = 'Copy to Clipboard';
+                    }, 2000);
+                });
+            }
+        </script>
+    </body>
+    </html>
+    ''')
+
+@app.route('/generate_prompt', methods=['POST'])
+def generate_prompt():
+    """
+    Generate a DALL-E prompt based on image analysis
+    """
+    try:
+        # Check if files were uploaded
+        if 'image' not in request.files or 'json_metadata' not in request.files:
+            return jsonify({"error": "Missing image or JSON metadata"}), 400
+            
+        image_file = request.files['image']
+        json_file = request.files['json_metadata']
+        style = request.form.get('style', 'default')
+        
+        # Check if files are empty
+        if image_file.filename == '' or json_file.filename == '':
+            return jsonify({"error": "No file selected"}), 400
+            
+        # Create temporary files
+        image_path = os.path.join(UPLOAD_FOLDER, f"{datetime.now().strftime('%Y%m%d%H%M%S')}_{image_file.filename}")
+        image_file.save(image_path)
+        
+        # Save and parse JSON
+        json_path = os.path.join(UPLOAD_FOLDER, f"{datetime.now().strftime('%Y%m%d%H%M%S')}_{json_file.filename}")
+        json_file.save(json_path)
+        
+        # Process image
+        resized_path = os.path.join(UPLOAD_FOLDER, f"resized_{os.path.basename(image_path)}")
+        resize_image(image_path, resized_path)
+        
+        # Get image metadata
+        metadata = get_image_metadata(resized_path)
+        
+        # Parse JSON
+        with open(json_path, 'r') as f:
+            analysis_data = json.load(f)
+        
+        # Generate prompt based on image type
+        image_type = analysis_data.get("metadata", {}).get("document_type", "unknown")
+        prompt = ""
+        
+        if image_type == "portrait":
+            prompt = custom_prompt_for_portrait(
+                metadata,
+                analysis_data.get("summary", {}),
+                analysis_data.get("text_content", {}),
+                analysis_data.get("visual_content", {}),
+                style
+            )
+        else:
+            prompt = generate_dalle_prompt(
+                metadata,
+                analysis_data.get("summary", {}),
+                analysis_data.get("text_content", {}),
+                analysis_data.get("visual_content", {}),
+                context=image_type,
+                style=style
+            )
+        
+        # Save the prompt to a text file
+        prompt_path = os.path.join(PROMPT_FOLDER, f"{datetime.now().strftime('%Y%m%d%H%M%S')}_prompt.txt")
+        with open(prompt_path, 'w') as f:
+            f.write(prompt)
+        
+        # Create a text preview image (for demonstration)
+        preview_image_path = create_prompt_preview(prompt, resized_path)
+        
+        return jsonify({
+            "prompt": prompt,
+            "image_url": f"/preview/{os.path.basename(preview_image_path)}",
+            "metadata": metadata
+        })
+        
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/preview/<filename>')
+def serve_preview(filename):
+    """
+    Serve a preview image
+    """
+    return send_file(os.path.join(UPLOAD_FOLDER, filename))
+
+def create_prompt_preview(prompt, image_path):
+    """
+    Create a preview image with the prompt text overlaid
+    
+    Args:
+        prompt (str): The prompt text
+        image_path (str): Path to the image
+        
+    Returns:
+        str: Path to the preview image
+    """
+    # Load the image
+    img = Image.open(image_path)
+    
+    # Create a new image with space for the prompt
+    preview_height = img.height + 200  # Add space for text
+    preview = Image.new('RGB', (img.width, preview_height), (30, 30, 30))
+    preview.paste(img, (0, 0))
+    
+    # Add prompt text
+    draw = ImageDraw.Draw(preview)
+    
+    # Try to use a nice font, fall back to default
+    try:
+        font = ImageFont.truetype("arial.ttf", 20)
+    except:
+        font = ImageFont.load_default()
+    
+    # Wrap text to fit the image width
+    max_width = img.width - 20
+    lines = []
+    words = prompt.split()
+    current_line = words[0]
+    
+    for word in words[1:]:
+        # Check if adding the word exceeds the max width
+        test_line = current_line + " " + word
+        text_width = draw.textlength(test_line, font=font)
+        
+        if text_width <= max_width:
+            current_line = test_line
+        else:
+            lines.append(current_line)
+            current_line = word
+    
+    lines.append(current_line)  # Add the last line
+    
+    # Draw the text
+    y_position = img.height + 20
+    for line in lines:
+        draw.text((10, y_position), line, fill=(200, 200, 200), font=font)
+        y_position += 30
+    
+    # Save the preview
+    preview_path = os.path.join(UPLOAD_FOLDER, f"preview_{os.path.basename(image_path)}")
+    preview.save(preview_path)
+    
+    return preview_path
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5001, debug=True)

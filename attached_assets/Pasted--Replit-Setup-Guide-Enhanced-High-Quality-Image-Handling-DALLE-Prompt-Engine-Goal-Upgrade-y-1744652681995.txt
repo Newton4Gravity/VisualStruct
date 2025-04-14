@@ -1,0 +1,167 @@
+# Replit Setup Guide: Enhanced High-Quality Image Handling + DALLE Prompt Engine
+
+## Goal
+
+Upgrade your Replit app to:
+- Handle larger, high-resolution images (portrait, scene, etc.)
+- Clean and structure image metadata
+- Generate refined prompts for DALL·E to minimize style drift
+- Output consistent visual results from image data
+
+---
+
+## 1. Increase Replit File Upload & Processing Limits
+
+### replit.nix
+
+```nix
+{ pkgs }: {
+  deps = [
+    pkgs.imagemagick
+    pkgs.python311Full
+    pkgs.ffmpeg
+    pkgs.nodejs
+  ];
+}
+
+replit.yaml (if using Replit Deployments)
+
+run: python3 main.py
+language: python3
+entrypoint: main.py
+limits:
+  memory: 2048MB
+  cpu: 2
+
+
+
+
+
+2. Use Pillow + imageio to Process Large Images Safely
+
+
+Install the dependencies:
+pip install pillow imageio
+
+image_handler.py
+
+from PIL import Image
+import imageio
+import os
+
+def resize_image(input_path, output_path, max_size=2048):
+    with Image.open(input_path) as img:
+        img.thumbnail((max_size, max_size))
+        img.save(output_path)
+
+def is_supported_format(filepath):
+    return filepath.lower().endswith(('.png', '.jpg', '.jpeg', '.webp'))
+
+def get_image_metadata(image_path):
+    with Image.open(image_path) as img:
+        return {
+            "width": img.width,
+            "height": img.height,
+            "format": img.format,
+            "mode": img.mode,
+        }
+
+
+
+
+
+3. Clean and Structure JSON Data for Prompt Generation
+
+
+
+prompt_generator.py
+
+import json
+
+def clean_text_content(text_data):
+    filtered = [t["text"] for t in text_data if len(t["text"]) > 1 and t["confidence"] > 0.6]
+    return " ".join(filtered)
+
+def generate_dalle_prompt(metadata, summary, text_data, context="portrait"):
+    description = summary.get("description", "")
+    words = clean_text_content(text_data)
+    
+    prompt = f"A high-quality {context} with details: {description}. "
+    if words:
+        prompt += f"Visible markings: {words}. "
+    
+    # Style enhancement
+    prompt += "Realistic lighting, emotionally neutral expression. Natural background or soft blur. Professional depth of field."
+
+    return prompt
+
+
+
+
+
+4. Serve JSON → Prompt → Image Loop with Flask
+
+
+Install Flask:
+pip install flask
+
+main.py
+
+from flask import Flask, request, jsonify
+from prompt_generator import generate_dalle_prompt
+from image_handler import resize_image, get_image_metadata
+import os, json
+
+app = Flask(__name__)
+UPLOAD_FOLDER = "uploads"
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+@app.route('/upload', methods=['POST'])
+def upload():
+    file = request.files['image']
+    filename = os.path.join(UPLOAD_FOLDER, file.filename)
+    file.save(filename)
+
+    resized_path = filename.replace(".", "_resized.")
+    resize_image(filename, resized_path)
+
+    metadata = get_image_metadata(resized_path)
+    raw_json = json.loads(request.form.get("json_metadata"))
+    prompt = generate_dalle_prompt(metadata, raw_json["summary"], raw_json["text_content"]["detected_text"])
+    
+    return jsonify({
+        "prompt": prompt,
+        "meta": metadata
+    })
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)
+
+
+
+
+
+5. Deploy and Test
+
+
+Upload a large portrait image and corresponding metadata JSON
+Ensure DALL·E outputs better images
+Tune generate_dalle_prompt() for different prompt styles
+
+
+
+
+
+Optional: Add Prompt Styles
+
+
+Modify generate_dalle_prompt() for custom styles:
+STYLE_MAP = {
+    "ghibli": "Studio Ghibli-inspired, warm watercolor background, whimsical details.",
+    "cinematic": "Cinematic lighting, dramatic tone, high dynamic range.",
+    "minimal": "Minimalist portrait with clean background and soft tones."
+}
+
+
+
+

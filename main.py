@@ -17,6 +17,11 @@ from core.screenshot_detector import is_likely_screenshot
 
 app = Flask(__name__)
 
+# Import the DALL-E Prompt Generator app
+import dalle_prompt_api
+# Register the Blueprint with a URL prefix
+app.register_blueprint(dalle_prompt_api.app, url_prefix='/dalle')
+
 @app.route('/')
 def index():
     return render_template('index.html')

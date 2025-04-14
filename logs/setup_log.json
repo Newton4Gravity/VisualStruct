@@ -27,6 +27,34 @@
     {
       "timestamp": "2025-04-14T17:26:46.678459Z",
       "event": "Response formatted successfully for portrait type"
+    },
+    {
+      "timestamp": "2025-04-14T17:31:13.835677Z",
+      "event": "Image classified as portrait with confidence 0.90"
+    },
+    {
+      "timestamp": "2025-04-14T17:31:20.295855Z",
+      "event": "Filtering UI text from screenshot"
+    },
+    {
+      "timestamp": "2025-04-14T17:31:20.297576Z",
+      "event": "OCR completed with 22 text regions detected"
+    },
+    {
+      "timestamp": "2025-04-14T17:31:22.854247Z",
+      "event": "Object detection completed with 8 objects found"
+    },
+    {
+      "timestamp": "2025-04-14T17:31:22.921951Z",
+      "event": "Scene description generated for portrait"
+    },
+    {
+      "timestamp": "2025-04-14T17:31:22.922279Z",
+      "event": "Summary generated successfully for portrait"
+    },
+    {
+      "timestamp": "2025-04-14T17:31:22.922626Z",
+      "event": "Response formatted successfully for portrait type"
     }
   ]
 }
