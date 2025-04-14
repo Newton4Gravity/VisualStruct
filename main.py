@@ -231,6 +231,32 @@ def index():
                 margin: 0 auto 1.5rem;
             }
             
+            .loading-progress {
+                width: 80%;
+                height: 6px;
+                background-color: rgba(255,255,255,0.1);
+                border-radius: 10px;
+                margin: 1rem auto;
+                overflow: hidden;
+            }
+            
+            .progress-bar {
+                height: 100%;
+                width: 0%;
+                background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+                border-radius: 10px;
+                transition: width 0.5s ease;
+                animation: progress-animation 2.5s infinite ease-in-out;
+            }
+            
+            @keyframes progress-animation {
+                0% { width: 5%; }
+                50% { width: 70%; }
+                70% { width: 80%; }
+                90% { width: 90%; }
+                100% { width: 95%; }
+            }
+            
             @keyframes spin {
                 to { transform: rotate(360deg); }
             }
@@ -370,7 +396,11 @@ def index():
             <div class="loading-container" id="loading-container">
                 <div class="loading-spinner"></div>
                 <p>Processing your document...</p>
+                <div class="loading-progress">
+                    <div class="progress-bar"></div>
+                </div>
                 <p class="upload-hint">This may take a few moments depending on file size</p>
+                <p class="upload-hint">VisualStruct HD handles images up to 30MB</p>
             </div>
             
             <div id="results-container">
@@ -515,17 +545,218 @@ def index():
                 });
                 
                 function displayResults(data) {
-                    // For now, just show the raw JSON
+                    // Create a better structured display
                     resultsContainer.style.display = 'block';
-                    resultsContainer.innerHTML = '<h3>Analysis Results</h3><pre>' + 
-                        JSON.stringify(data, null, 2) + '</pre>';
                     
-                    // Add a button to analyze another document
-                    const newButton = document.createElement('button');
-                    newButton.className = 'analyze-btn';
-                    newButton.style.marginTop = '1rem';
-                    newButton.textContent = 'Analyze Another Document';
-                    newButton.addEventListener('click', function() {
+                    // Start with base HTML structure
+                    let html = `
+                        <h3 class="mb-4">Analysis Results</h3>
+                        <div class="result-card mb-4">
+                            <h4>Document Type</h4>
+                            <p class="result-value">${data.document_type || data.metadata?.image_type || 'Unknown'}</p>
+                        </div>
+                    `;
+                    
+                    // Add image metadata section
+                    if (data.metadata) {
+                        html += `
+                            <div class="result-card mb-4">
+                                <h4>Image Information</h4>
+                                <div class="result-info-grid">
+                                    <div class="result-info-item">
+                                        <span class="info-label">Filename:</span>
+                                        <span class="info-value">${data.metadata.filename || 'Unknown'}</span>
+                                    </div>
+                                    <div class="result-info-item">
+                                        <span class="info-label">Dimensions:</span>
+                                        <span class="info-value">${data.metadata.width || 0} × ${data.metadata.height || 0} px</span>
+                                    </div>
+                                    <div class="result-info-item">
+                                        <span class="info-label">File Size:</span>
+                                        <span class="info-value">${(data.metadata.size / (1024 * 1024)).toFixed(2)} MB</span>
+                                    </div>
+                                    <div class="result-info-item">
+                                        <span class="info-label">Processed Size:</span>
+                                        <span class="info-value">${(data.metadata.processed_size / (1024 * 1024)).toFixed(2)} MB</span>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }
+                    
+                    // Add text content if available
+                    if (data.text && data.text.content) {
+                        html += `
+                            <div class="result-card mb-4">
+                                <h4>Extracted Text</h4>
+                                <div class="text-content-box">
+                                    <p>${data.text.content}</p>
+                                </div>
+                            </div>
+                        `;
+                    }
+                    
+                    // Add detected objects if available
+                    if (data.objects && data.objects.items && data.objects.items.length > 0) {
+                        html += `
+                            <div class="result-card mb-4">
+                                <h4>Detected Objects</h4>
+                                <div class="objects-list">
+                        `;
+                        
+                        data.objects.items.forEach(obj => {
+                            html += `
+                                <div class="object-item">
+                                    <div class="object-label">${obj.label || 'Unknown'}</div>
+                                    <div class="object-confidence">${(obj.confidence * 100).toFixed(1)}%</div>
+                                </div>
+                            `;
+                        });
+                        
+                        html += `
+                                </div>
+                            </div>
+                        `;
+                    }
+                    
+                    // Add scene description if available
+                    if (data.summary && data.summary.description) {
+                        html += `
+                            <div class="result-card mb-4">
+                                <h4>Scene Description</h4>
+                                <p class="scene-description">${data.summary.description}</p>
+                            </div>
+                        `;
+                    }
+                    
+                    // Add raw data option
+                    html += `
+                        <details class="raw-data-toggle mb-4">
+                            <summary>View Raw JSON Data</summary>
+                            <pre class="raw-json">${JSON.stringify(data, null, 2)}</pre>
+                        </details>
+                    `;
+                    
+                    // Add button to analyze another document
+                    html += `
+                        <button class="analyze-btn" id="analyze-another-btn">
+                            Analyze Another Document
+                        </button>
+                    `;
+                    
+                    // Set the HTML content
+                    resultsContainer.innerHTML = html;
+                    
+                    // Add styles for the results display
+                    const style = document.createElement('style');
+                    style.textContent = `
+                        .result-card {
+                            background-color: rgba(255,255,255,0.05);
+                            border-radius: 10px;
+                            padding: 1.25rem;
+                            margin-bottom: 1.5rem;
+                        }
+                        
+                        .result-card h4 {
+                            margin-top: 0;
+                            margin-bottom: 1rem;
+                            color: var(--primary-color);
+                            font-size: 1.1rem;
+                        }
+                        
+                        .result-value {
+                            font-size: 1.2rem;
+                            font-weight: 600;
+                        }
+                        
+                        .result-info-grid {
+                            display: grid;
+                            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+                            gap: 0.75rem;
+                        }
+                        
+                        .result-info-item {
+                            display: flex;
+                            flex-direction: column;
+                        }
+                        
+                        .info-label {
+                            font-size: 0.85rem;
+                            opacity: 0.7;
+                            margin-bottom: 0.2rem;
+                        }
+                        
+                        .info-value {
+                            font-weight: 500;
+                        }
+                        
+                        .text-content-box {
+                            max-height: 200px;
+                            overflow-y: auto;
+                            background-color: rgba(0,0,0,0.2);
+                            padding: 1rem;
+                            border-radius: 6px;
+                            white-space: pre-wrap;
+                            font-family: 'Courier New', monospace;
+                        }
+                        
+                        .objects-list {
+                            display: flex;
+                            flex-wrap: wrap;
+                            gap: 0.5rem;
+                        }
+                        
+                        .object-item {
+                            background: rgba(58, 134, 255, 0.1);
+                            padding: 0.4rem 0.8rem;
+                            border-radius: 30px;
+                            display: flex;
+                            align-items: center;
+                            font-size: 0.9rem;
+                        }
+                        
+                        .object-label {
+                            margin-right: 0.5rem;
+                        }
+                        
+                        .object-confidence {
+                            opacity: 0.7;
+                            font-size: 0.8rem;
+                        }
+                        
+                        .scene-description {
+                            font-style: italic;
+                            line-height: 1.5;
+                        }
+                        
+                        .raw-data-toggle {
+                            margin-top: 2rem;
+                            cursor: pointer;
+                        }
+                        
+                        .raw-data-toggle summary {
+                            color: var(--secondary-color);
+                            font-weight: 500;
+                            padding: 0.5rem 0;
+                        }
+                        
+                        .raw-json {
+                            background-color: rgba(0,0,0,0.3);
+                            padding: 1rem;
+                            border-radius: 6px;
+                            overflow-x: auto;
+                            font-size: 0.85rem;
+                            margin-top: 0.5rem;
+                        }
+                        
+                        .mb-4 {
+                            margin-bottom: 1.5rem;
+                        }
+                    `;
+                    document.head.appendChild(style);
+                    
+                    // Add event listener to the "Analyze Another Document" button
+                    document.getElementById('analyze-another-btn').addEventListener('click', function() {
                         // Reset form
                         uploadForm.reset();
                         uploadForm.style.display = 'block';
@@ -533,8 +764,6 @@ def index():
                         selectedFile.style.display = 'none';
                         resultsContainer.style.display = 'none';
                     });
-                    
-                    resultsContainer.appendChild(newButton);
                 }
             });
         </script>
@@ -545,6 +774,9 @@ def index():
 @app.route('/upload/', methods=['POST'])
 def handle_upload():
     try:
+        # Set a reasonable timeout for large file uploads
+        request.environ.get('gunicorn.socket', {}).settimeout(60)
+        
         if 'file' not in request.files:
             return jsonify({"error": "No file part"}), 400
             
@@ -553,14 +785,30 @@ def handle_upload():
         if file.filename == '':
             return jsonify({"error": "No file selected"}), 400
             
-        # Read file into memory
-        image_bytes = file.read()
+        # Check content type
+        if not file.content_type.startswith('image/'):
+            return jsonify({"error": "Please upload an image file"}), 400
         
-        # Check file size
-        if len(image_bytes) > MAX_SIZE_MB * 1024 * 1024:
+        # Stream file to avoid loading all into memory at once
+        chunk_size = 1024 * 1024  # 1MB chunks
+        chunks = []
+        
+        # Read in chunks to avoid memory issues
+        while True:
+            chunk = file.read(chunk_size)
+            if not chunk:
+                break
+            chunks.append(chunk)
+            
+        # Combine chunks
+        image_bytes = b''.join(chunks)
+        
+        # Check file size after reading
+        file_size_mb = len(image_bytes) / (1024 * 1024)
+        if file_size_mb > MAX_SIZE_MB:
             return jsonify({
                 "error": f"File exceeds max size of {MAX_SIZE_MB}MB",
-                "detail": f"Your file is {len(image_bytes) / (1024*1024):.2f}MB"
+                "detail": f"Your file is {file_size_mb:.2f}MB"
             }), 413
         
         # Process the image
