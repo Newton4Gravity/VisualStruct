@@ -168,7 +168,28 @@
                     <li class="nav-item">
                         <a class="nav-link" href="/dalle/">Prompts</a>
                     </li>
+                    <!-- Developer-only link to error logs -->
+                    <li class="nav-item" id="dev-tools-nav" style="display: none;">
+                        <a class="nav-link text-danger" href="/view-errors" id="error-logs-link">Error Logs</a>
+                    </li>
                 </ul>
+                
+                <script>
+                    // Check for developer mode in URL parameters
+                    document.addEventListener('DOMContentLoaded', function() {
+                        const urlParams = new URLSearchParams(window.location.search);
+                        const devKey = urlParams.get('dev_key');
+                        
+                        // Show developer tools if dev_key is present
+                        if (devKey) {
+                            document.getElementById('dev-tools-nav').style.display = 'block';
+                            
+                            // Add dev_key to error logs link
+                            const errorLogsLink = document.getElementById('error-logs-link');
+                            errorLogsLink.href = `/view-errors?dev_key=${devKey}`;
+                        }
+                    });
+                </script>
             </div>
         </div>
     </header>

@@ -8,7 +8,8 @@ import json
 import datetime
 import traceback
 import logging
-from flask import request, jsonify, render_template, Blueprint
+import secrets
+from flask import request, jsonify, render_template, Blueprint, session, redirect, url_for
 from functools import wraps
 
 logger = logging.getLogger('VisualStruct.ErrorLogger')
@@ -18,6 +19,19 @@ ERROR_SUMMARY_FILE = os.path.join(ERROR_LOG_DIR, "error_summary.json")
 
 # Initialize error log directory
 os.makedirs(ERROR_LOG_DIR, exist_ok=True)
+
+# Admin secret for developer access (normally would use environment variable)
+ADMIN_SECRET = os.environ.get('ADMIN_SECRET', 'devmode_secret_key')
+
+def developer_only(f):
+    """Decorator to limit access to error logs to developers only"""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        # Check for developer secret in query parameter
+        if request.args.get('dev_key') != ADMIN_SECRET:
+            return jsonify({"error": "Access denied. Developer permissions required."}), 403
+        return f(*args, **kwargs)
+    return decorated_function
 
 def setup_error_logging_routes(app):
     """
@@ -67,6 +81,7 @@ def setup_error_logging_routes(app):
             return jsonify({"status": "error", "message": f"Failed to log error: {str(e)}"}), 500
     
     @error_routes.route('/view-errors')
+    @developer_only
     def view_errors():
         """
         View error logs in the browser (admin only)
@@ -87,6 +102,7 @@ def setup_error_logging_routes(app):
             return jsonify({"status": "error", "message": f"Failed to view error logs: {str(e)}"}), 500
     
     @error_routes.route('/clear-error-logs', methods=['POST'])
+    @developer_only
     def clear_error_logs():
         """
         Clear error logs (admin only)
