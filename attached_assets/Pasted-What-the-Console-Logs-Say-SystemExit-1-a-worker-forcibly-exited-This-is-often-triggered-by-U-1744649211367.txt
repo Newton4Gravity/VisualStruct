@@ -1,0 +1,102 @@
+What the Console Logs Say
+
+
+SystemExit: 1 → a worker forcibly exited. This is often triggered by: 
+Uncaught exceptions (e.g. Image.open() on an invalid file)
+Memory errors
+Failed read on socket (usually due to client disconnect or invalid file stream)
+
+Gunicorn is automatically restarting a new worker:
+
+Worker exiting (pid: 218)
+Booting worker with pid: 237
+
+ 
+Repeating "handling signal: winch" is normal; it’s just Gunicorn handling internal lifecycle signals (nothing broken there).
+
+
+
+
+
+High Confidence Root Cause
+
+
+You’re likely:
+
+Uploading a large or invalid image file
+Gunicorn can’t handle it due to lack of: 
+Try/except wrapping
+Input size limit enforcement
+
+
+
+
+
+
+Quick Fix Instructions
+
+
+
+1. 
+Wrap File Reading in a Safe Try Block
+
+
+Edit /api/routes.py:
+from PIL import UnidentifiedImageError
+
+@router.post("/upload/")
+async def upload(file: UploadFile = File(...)):
+    try:
+        image_bytes = await file.read()
+        image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    except UnidentifiedImageError:
+        return JSONResponse(
+            status_code=400,
+            content={"error": "Invalid image format"}
+        )
+    except Exception as e:
+        return JSONResponse(
+            status_code=500,
+            content={"error": "Server processing failed", "detail": str(e)}
+        )
+
+    try:
+        text_data = extract_text(image)
+        object_data = detect_objects(image)
+        structured = format_output(image, text_data, object_data)
+        return JSONResponse(content=structured)
+    except Exception as e:
+        return JSONResponse(
+            status_code=500,
+            content={"error": "Analysis pipeline failed", "detail": str(e)}
+        )
+
+
+
+
+
+2. 
+Limit Upload Size
+
+
+Inside main.py or FastAPI setup:
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=["*"]
+)
+
+# Optional: file size limiter (depends on framework/host)
+For Replit, add a client-side check to block files >5MB:
+<input type="file" name="file" onchange="validateSize(this)">
+<script>
+function validateSize(input) {
+  const file = input.files[0];
+  if (file.size > 5 * 1024 * 1024) {
+    alert("Please upload a file smaller than 5MB.");
+    input.value = "";
+  }
+}
+</script>
+

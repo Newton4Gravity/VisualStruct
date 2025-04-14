@@ -1,5 +1,5 @@
-import json
 import re
+import json
 from datetime import datetime
 from PIL import Image
 
@@ -25,80 +25,114 @@ def log_event(event: str):
 
 def is_likely_screenshot(filename, image):
     """
-    Determine if an image is likely a screenshot based on filename and properties
+    Detect if an image is likely a screenshot based on various heuristics
     
     Args:
-        filename (str): Original filename of the image
-        image (PIL.Image): The loaded PIL image object
+        filename (str): Filename of the image
+        image (PIL.Image): The loaded PIL Image object
         
     Returns:
-        tuple: (is_screenshot, source_device)
+        tuple: (is_screenshot, source_device) - Boolean indicating if it's a screenshot and the likely source device
     """
     try:
-        # Check filename for screenshot indicators
-        filename_lower = filename.lower()
-        screenshot_indicators = [
-            "screenshot", "screen", "capture", "shot", "scrn", 
-            "screengrab", "screen_", "sc_", "scr_"
-        ]
+        # 1. Check for common screenshot filename patterns
+        filename_patterns = {
+            'ios': [r'screenshot', r'screen.*shot', r'ios_screenshot', r'image\d+'],
+            'android': [r'screenshot_\d+', r'screen_\d+', r'android_screenshot'],
+            'windows': [r'screenshot.*\d+', r'capture.*\d+', r'snip'],
+            'macos': [r'screen.*shot.*\d+', r'capture.*\d+']
+        }
         
-        # Common screenshot filename patterns from devices
-        is_ios_screenshot = bool(re.search(r"^(img_\d+\.png|screenshot.*\.png)$", filename_lower))
-        is_android_screenshot = bool(re.search(r"^screenshot_\d+.*\.jpg$", filename_lower))
-        is_windows_screenshot = bool(re.search(r"^screenshot.*\.png$", filename_lower))
+        lower_filename = filename.lower()
+        found_pattern = False
+        device_type = 'unknown'
         
-        # Check filename for screenshot indicators
-        has_screenshot_name = any(indicator in filename_lower for indicator in screenshot_indicators)
+        for device, patterns in filename_patterns.items():
+            if any(re.search(pattern, lower_filename) for pattern in patterns):
+                found_pattern = True
+                device_type = device
+                break
         
-        # Check image aspect ratio - many screenshots have standard device ratios
+        # 2. Check for common screenshot dimensions
         width, height = image.size
         aspect_ratio = width / height if height > 0 else 0
         
-        # Common device aspect ratios
-        mobile_ratios = [9/16, 9/19.5, 9/18, 9/20, 9/21]  # Common mobile aspect ratios
-        desktop_ratios = [16/9, 4/3, 16/10, 5/4, 3/2]     # Common desktop aspect ratios
+        # Common mobile screen resolutions and aspect ratios
+        common_mobile_aspects = [
+            (9/16),  # Common mobile aspect (portrait) - 9:16
+            (9/19.5),  # iPhone X and newer (portrait)
+            (9/19),  # Some Android phones
+            (3/4),   # Older mobile devices
+        ]
         
-        # Check for close match to a common ratio
-        is_mobile_ratio = any(abs(aspect_ratio - ratio) < 0.1 for ratio in mobile_ratios)
-        is_desktop_ratio = any(abs(aspect_ratio - ratio) < 0.1 for ratio in desktop_ratios)
+        common_desktop_aspects = [
+            (16/9),  # Widescreen
+            (16/10), # Older widescreen
+            (4/3),   # Standard display
+            (5/4),   # Some desktop monitors
+        ]
         
-        # Check for UI elements that might indicate a screenshot of VisualStruct itself
-        # This would require image analysis which is complex, so we'll rely on filename and ratio
+        # Check for aspect ratio match
+        aspect_match = False
+        mobile_match = False
         
-        # Determine the likely source
-        is_screenshot = (
-            is_ios_screenshot or 
-            is_android_screenshot or 
-            is_windows_screenshot or 
-            has_screenshot_name
-        )
+        # Allow for slight variations in aspect ratio
+        for mobile_aspect in common_mobile_aspects:
+            if abs(aspect_ratio - mobile_aspect) < 0.1:
+                aspect_match = True
+                mobile_match = True
+                if device_type == 'unknown':
+                    device_type = 'mobile'
+                break
+                
+        if not aspect_match:
+            for desktop_aspect in common_desktop_aspects:
+                if abs(aspect_ratio - desktop_aspect) < 0.1:
+                    aspect_match = True
+                    if device_type == 'unknown':
+                        device_type = 'desktop'
+                    break
         
-        # If the aspect ratio strongly suggests a device but filename doesn't, still flag it
-        if not is_screenshot and (is_mobile_ratio or is_desktop_ratio):
-            is_screenshot = True
+        # 3. Image content analysis for status bars, system UI elements, etc.
+        # This is simplified - in a production system you'd use more sophisticated ML approach
+        # Just check for a status bar at the top of mobile screenshots
         
-        # Determine the source device
-        if is_screenshot:
-            if is_ios_screenshot or (is_mobile_ratio and "iphone" in filename_lower):
-                source_device = "ios"
-            elif is_android_screenshot or (is_mobile_ratio and "android" in filename_lower):
-                source_device = "android"
-            elif is_windows_screenshot or (is_desktop_ratio and ("win" in filename_lower or "windows" in filename_lower)):
-                source_device = "windows"
-            elif is_desktop_ratio:
-                source_device = "desktop"
-            elif is_mobile_ratio:
-                source_device = "mobile"
-            else:
-                source_device = "unknown"
-        else:
-            source_device = None
+        # Extract the top 5% of the image
+        top_region_height = int(height * 0.05)
+        if top_region_height > 0:
+            top_region = image.crop((0, 0, width, top_region_height))
+            
+            # Convert to grayscale for analysis
+            top_region_gray = top_region.convert('L')
+            
+            # Analyze for status bar characteristics
+            # This is a very simplified check - just looking for horizontal uniformity
+            pixels = list(top_region_gray.getdata())
+            rows = [pixels[i:i+width] for i in range(0, len(pixels), width)]
+            
+            # Check for horizontal uniformity in the top rows
+            row_uniformity = []
+            for row in rows:
+                if len(row) > 2:  # Ensure row has enough pixels
+                    # Calculate standard deviation as a measure of uniformity
+                    mean = sum(row) / len(row)
+                    variance = sum((x - mean) ** 2 for x in row) / len(row)
+                    std_dev = variance ** 0.5
+                    row_uniformity.append(std_dev < 30)  # Low std dev = uniform
+            
+            has_uniform_top = sum(row_uniformity) / len(row_uniformity) > 0.7 if row_uniformity else False
+            
+            if has_uniform_top and mobile_match:
+                # Increased likelihood it's a mobile screenshot
+                found_pattern = True
+                if device_type == 'unknown':
+                    device_type = 'mobile'
         
-        if is_screenshot:
-            log_event(f"Detected likely screenshot from {source_device} device")
+        # Combine evidence
+        is_screenshot = found_pattern or (aspect_match and has_uniform_top)
         
-        return is_screenshot, source_device
-    
+        return is_screenshot, device_type
+        
     except Exception as e:
-        log_event(f"Error in screenshot detection: {str(e)}")
-        return False, None
+        log_event(f"Screenshot detection error: {str(e)}")
+        return False, 'unknown'

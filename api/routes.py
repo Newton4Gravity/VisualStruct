@@ -10,7 +10,7 @@ from core.formatter import format_response
 from core.classifier import classify_image
 from core.screenshot_detector import is_likely_screenshot
 import shutil
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 import io
 import werkzeug
 
@@ -103,9 +103,31 @@ def setup_routes(app):
             
             try:
                 # Open the image to validate it
-                image = Image.open(temp_file_path)
-                width, height = image.size
-                format_type = image.format
+                try:
+                    image = Image.open(temp_file_path)
+                    width, height = image.size
+                    format_type = image.format
+                except UnidentifiedImageError:
+                    log_event("Invalid image format uploaded")
+                    return jsonify({
+                        "error": "Invalid image format",
+                        "detail": "The file could not be identified as a valid image format"
+                    }), 400
+                except Exception as img_error:
+                    log_event(f"Error opening image: {str(img_error)}")
+                    return jsonify({
+                        "error": "Failed to process image",
+                        "detail": str(img_error)
+                    }), 400
+                
+                # File size check
+                file_size = os.path.getsize(temp_file_path)
+                if file_size > 5 * 1024 * 1024:  # 5MB limit
+                    log_event(f"Image too large: {file_size / (1024*1024):.2f}MB")
+                    return jsonify({
+                        "error": "Image too large",
+                        "detail": f"The file size is {file_size / (1024*1024):.2f}MB. Please upload an image smaller than 5MB."
+                    }), 400
                 
                 # Check if the image is a screenshot
                 is_screenshot, source_device = is_likely_screenshot(file.filename, image)
