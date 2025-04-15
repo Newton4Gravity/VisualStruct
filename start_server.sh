@@ -23,6 +23,11 @@ export GUNICORN_MAX_REQUESTS_JITTER=5
 # --limit-request-line 8190: Increase request line buffer size
 # --limit-request-fields 100: Allow more HTTP fields
 # --limit-request-field_size 8190: Increase field size limits
+
+# Check if gunicorn is already running and kill it if it is
+pkill -f gunicorn || true
+sleep 1
+
 exec gunicorn \
   --bind 0.0.0.0:5000 \
   --timeout 300 \
@@ -39,5 +44,6 @@ exec gunicorn \
   --graceful-timeout 60 \
   --keep-alive 5 \
   --reuse-port \
+  --preload \
   --reload \
   "main:app"

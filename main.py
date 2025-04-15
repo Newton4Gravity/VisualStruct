@@ -1218,6 +1218,7 @@ def handle_upload():
         process_large_image, cleanup_image_files, check_image_corruption
     )
     import threading
+    import gc  # For garbage collection
 
     # List to track temporary files for cleanup
     temp_files = []
@@ -1360,7 +1361,9 @@ def handle_upload():
                     fallback_output = generate_fallback_output(structured)
                     if fallback_output:
                         structured['fallback'] = fallback_output
-                        structured['status'] = 'fallback_used'
+                        # Make sure status is a string, not a dictionary key
+                        if isinstance(structured, dict) and 'status' not in structured:
+                            structured['status'] = 'fallback_used'
                         logging.warning(f"Fallback mechanism used for {secure_name}")
         except Exception as e:
             error_detail = traceback.format_exc()
@@ -1378,12 +1381,19 @@ def handle_upload():
         }), 500
 
     finally:
-        # Clean up temp file
-        if temp_path and os.path.exists(temp_path):
+        # Clean up all temporary files with our enhanced cleanup function
+        if temp_files:
             try:
-                os.remove(temp_path)
+                # Start a cleanup thread with a delay to ensure the response is sent first
+                cleanup_thread = threading.Thread(
+                    target=cleanup_image_files,
+                    args=(temp_files, 3)  # 3 second delay before cleanup
+                )
+                cleanup_thread.daemon = True
+                cleanup_thread.start()
+                logging.debug(f"Scheduled cleanup for {len(temp_files)} temporary files")
             except Exception as e:
-                log_error("Failed to remove temp file", "cleanup", e)
+                log_error("Failed to schedule cleanup", "cleanup", e)
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
