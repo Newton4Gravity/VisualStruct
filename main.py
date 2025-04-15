@@ -6,11 +6,13 @@ import logging
 import traceback
 import time
 import shutil
+import uuid
 from core.logger import log_event, log_processing_step, log_error
 from PIL import Image, ImageOps
 import asyncio
 from werkzeug.utils import secure_filename
 from core.fallback import generate_fallback_output, should_use_fallback
+from image_handler import resize_image, get_image_metadata, validate_image, save_debug_image
 
 # Set up logging
 logging.basicConfig(
