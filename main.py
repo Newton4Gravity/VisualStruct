@@ -935,16 +935,6 @@ def index():
                     return '<p><em>Content available in structured format</em></p>';
                 }
                 
-                // Reset UI to initial state
-                function resetUI() {
-                    resultsContainer.style.display = 'none';
-                    uploadZone.style.display = 'block';
-                    fileInput.value = '';
-                    currentFile = null;
-                    analyzeBtn.disabled = true;
-                    selectedFile.style.display = 'none';
-                }
-                
                 // Start upload
                 xhr.send(formData);
             }
