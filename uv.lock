@@ -1257,6 +1257,7 @@ dependencies = [
     { name = "psycopg2-binary" },
     { name = "pytesseract" },
     { name = "python-multipart" },
+    { name = "requests" },
     { name = "uvicorn" },
     { name = "werkzeug" },
 ]
@@ -1280,6 +1281,7 @@ requires-dist = [
     { name = "psycopg2-binary", specifier = ">=2.9.10" },
     { name = "pytesseract", specifier = ">=0.3.13" },
     { name = "python-multipart", specifier = ">=0.0.20" },
+    { name = "requests", specifier = ">=2.32.3" },
     { name = "uvicorn", specifier = ">=0.34.1" },
     { name = "werkzeug", specifier = ">=3.1.3" },
 ]
