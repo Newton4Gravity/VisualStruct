@@ -46,8 +46,8 @@ except ImportError:
     logging.warning("Using original OCR and object detection modules (enhanced modules not available)")
 
 app = Flask(__name__)
-# Set maximum file size to 30MB
-app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024
+# Set maximum file size to 15MB for better stability
+app.config['MAX_CONTENT_LENGTH'] = 15 * 1024 * 1024
 
 @app.route('/test-image')
 def test_image():

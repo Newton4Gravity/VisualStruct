@@ -320,8 +320,8 @@
             
             // Upload file with simplified progress tracking
             function uploadFile(file) {
-                // Check file size limit (30MB)
-                const MAX_SIZE_MB = 30;
+                // Check file size limit (15MB for better stability)
+                const MAX_SIZE_MB = 15;
                 const fileSize = file.size / 1024 / 1024; // Convert to MB
                 
                 if (fileSize > MAX_SIZE_MB) {

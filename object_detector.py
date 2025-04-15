@@ -1,14 +1,44 @@
 import cv2
 import numpy as np
 import logging
+import os
 from PIL import Image
+import io
 
-# Use OpenCV's built-in object detection capabilities
-# Note: We're using DNN-based detection as a simpler alternative to cvlib+YOLOv3
+# Try to import torch for better cross-platform compatibility
+try:
+    import torch
+    import torchvision
+    from torchvision import models, transforms
+    TORCH_AVAILABLE = True
+    logging.info("PyTorch is available for object detection")
+except ImportError:
+    TORCH_AVAILABLE = False
+    logging.warning("PyTorch not available, falling back to OpenCV")
+
+# Path to save model
+MODEL_DIR = os.path.join(os.path.dirname(__file__), 'models')
+os.makedirs(MODEL_DIR, exist_ok=True)
+
+# COCO class names
+COCO_INSTANCE_CATEGORY_NAMES = [
+    '__background__', 'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus',
+    'train', 'truck', 'boat', 'traffic light', 'fire hydrant', 'N/A', 'stop sign',
+    'parking meter', 'bench', 'bird', 'cat', 'dog', 'horse', 'sheep', 'cow',
+    'elephant', 'bear', 'zebra', 'giraffe', 'N/A', 'backpack', 'umbrella', 'N/A', 'N/A',
+    'handbag', 'tie', 'suitcase', 'frisbee', 'skis', 'snowboard', 'sports ball',
+    'kite', 'baseball bat', 'baseball glove', 'skateboard', 'surfboard', 'tennis racket',
+    'bottle', 'N/A', 'wine glass', 'cup', 'fork', 'knife', 'spoon', 'bowl',
+    'banana', 'apple', 'sandwich', 'orange', 'broccoli', 'carrot', 'hot dog', 'pizza',
+    'donut', 'cake', 'chair', 'couch', 'potted plant', 'bed', 'N/A', 'dining table',
+    'N/A', 'N/A', 'toilet', 'N/A', 'tv', 'laptop', 'mouse', 'remote', 'keyboard', 'cell phone',
+    'microwave', 'oven', 'toaster', 'sink', 'refrigerator', 'N/A', 'book',
+    'clock', 'vase', 'scissors', 'teddy bear', 'hair drier', 'toothbrush'
+]
 
 def detect_objects(image_path_or_object):
     """
-    Detect objects in an image using OpenCV DNN and COCO dataset
+    Detect objects in an image using PyTorch or OpenCV
     
     Args:
         image_path_or_object: Path to the image file or PIL Image object
@@ -16,6 +46,15 @@ def detect_objects(image_path_or_object):
     Returns:
         dict: Dictionary containing detected objects and metadata
     """
+    # First try PyTorch-based detection for better compatibility
+    if TORCH_AVAILABLE:
+        try:
+            return detect_objects_torch(image_path_or_object)
+        except Exception as e:
+            logging.error(f"PyTorch detection failed: {str(e)}")
+            # Fall back to OpenCV
+    
+    # Fall back to OpenCV-based detection
     try:
         # Convert PIL Image to OpenCV format if needed
         if isinstance(image_path_or_object, str):
@@ -29,36 +68,38 @@ def detect_objects(image_path_or_object):
         # Get image dimensions
         height, width = img.shape[:2]
         
-        # Load pre-trained model and configuration
-        try:
-            net = cv2.dnn.readNetFromCaffe(
-                'models/MobileNetSSD_deploy.prototxt',
-                'models/MobileNetSSD_deploy.caffemodel'
-            )
-        except Exception as e:
-            logging.warning(f"Could not load model files: {str(e)}")
-            return detect_objects_fallback(image_path_or_object)
+        # Try to use ONNX model first (better compatibility)
+        model_path = os.path.join(MODEL_DIR, 'ssd_mobilenet.onnx')
+        if os.path.exists(model_path):
+            try:
+                net = cv2.dnn.readNetFromONNX(model_path)
+                logging.info("Using ONNX model for object detection")
+            except Exception as e:
+                logging.warning(f"Could not load ONNX model: {str(e)}")
+                return detect_objects_fallback(image_path_or_object)
+        else:
+            # Try Caffe model as fallback
+            try:
+                prototxt_path = os.path.join(MODEL_DIR, 'MobileNetSSD_deploy.prototxt')
+                model_path = os.path.join(MODEL_DIR, 'MobileNetSSD_deploy.caffemodel')
+                
+                if os.path.exists(prototxt_path) and os.path.exists(model_path):
+                    net = cv2.dnn.readNetFromCaffe(prototxt_path, model_path)
+                    logging.info("Using Caffe model for object detection")
+                else:
+                    logging.warning("Model files not found")
+                    return detect_objects_fallback(image_path_or_object)
+            except Exception as e:
+                logging.warning(f"Could not load model files: {str(e)}")
+                return detect_objects_fallback(image_path_or_object)
         
-        # COCO dataset class names
-        CLASSES = ["background", "person", "bicycle", "car", "motorcycle", 
-                   "airplane", "bus", "train", "truck", "boat", "traffic light", 
-                   "fire hydrant", "street sign", "stop sign", "parking meter", 
-                   "bench", "bird", "cat", "dog", "horse", "sheep", "cow", 
-                   "elephant", "bear", "zebra", "giraffe", "hat", "backpack", 
-                   "umbrella", "shoe", "eye glasses", "handbag", "tie", "suitcase", 
-                   "frisbee", "skis", "snowboard", "sports ball", "kite", 
-                   "baseball bat", "baseball glove", "skateboard", "surfboard", 
-                   "tennis racket", "bottle", "plate", "wine glass", "cup", 
-                   "fork", "knife", "spoon", "bowl", "banana", "apple", "sandwich", 
-                   "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", 
-                   "cake", "chair", "couch", "potted plant", "bed", "mirror", 
-                   "dining table", "window", "desk", "toilet", "door", "tv", 
-                   "laptop", "mouse", "remote", "keyboard", "cell phone", "microwave", 
-                   "oven", "toaster", "sink", "refrigerator", "blender", "book", 
-                   "clock", "vase", "scissors", "teddy bear", "hair drier", "toothbrush"]
-        
-        # Create a blob from the image
-        blob = cv2.dnn.blobFromImage(cv2.resize(img, (300, 300)), 0.007843, (300, 300), 127.5)
+        # Create a blob from the image - use smaller size for better performance
+        blob = cv2.dnn.blobFromImage(
+            cv2.resize(img, (300, 300)), 
+            0.007843, 
+            (300, 300), 
+            127.5
+        )
         
         # Set the input to the network
         net.setInput(blob)
@@ -76,45 +117,35 @@ def detect_objects(image_path_or_object):
         boxes = []
         
         # Process each detection
+        detection_threshold = 0.5
         for i in range(detections.shape[2]):
             confidence = detections[0, 0, i, 2]
             
             # Filter weak detections
-            if confidence > 0.5:
+            if confidence > detection_threshold:
                 # Get the class label ID
                 class_id = int(detections[0, 0, i, 1])
                 
-                # Get the coordinates of the bounding box
-                box = detections[0, 0, i, 3:7] * np.array([width, height, width, height])
-                (startX, startY, endX, endY) = box.astype("int")
-                
-                # Add detection details to the lists
-                label = CLASSES[class_id]
-                labels.append(label)
-                confidences.append(float(confidence))
-                boxes.append([startX, startY, endX, endY])
+                # Check if class_id is valid
+                if class_id < len(COCO_INSTANCE_CATEGORY_NAMES):
+                    # Get the coordinates of the bounding box
+                    box = detections[0, 0, i, 3:7] * np.array([width, height, width, height])
+                    (startX, startY, endX, endY) = box.astype("int")
+                    
+                    # Add detection details to the lists
+                    label = COCO_INSTANCE_CATEGORY_NAMES[class_id]
+                    if label != 'N/A':  # Skip undefined classes
+                        labels.append(label)
+                        confidences.append(float(confidence))
+                        boxes.append([startX, startY, endX, endY])
         
-        # Determine image type based on detected objects
-        image_type = "scene"  # Default
-        if "person" in labels:
-            person_count = labels.count("person")
-            person_confidences = [confidences[i] for i, label in enumerate(labels) if label == "person"]
-            avg_person_confidence = sum(person_confidences) / len(person_confidences) if person_confidences else 0
-            
-            if person_count == 1 and avg_person_confidence > 0.7:
-                image_type = "portrait"
-            elif person_count > 0:
-                image_type = "scene with people"
-                
+        # If no objects detected, use fallback analysis for image type
         if not labels:
-            # Check if likely a document (e.g., predominantly white/light background)
-            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-            white_pixels = np.sum(gray > 200)
-            total_pixels = gray.size
-            white_ratio = white_pixels / total_pixels
-            
-            if white_ratio > 0.7:
-                image_type = "document"
+            fallback = detect_objects_fallback(image_path_or_object)
+            image_type = fallback["image_type"]
+        else:
+            # Determine image type based on detected objects
+            image_type = determine_image_type(labels, confidences, img)
         
         # Create the result object
         result = {
@@ -149,6 +180,148 @@ def _get_dominant_objects(labels, confidences, threshold=0.7):
     sorted_objects = sorted(objects.items(), key=lambda x: x[1], reverse=True)
     return [item[0] for item in sorted_objects[:3]]  # Return top 3 most frequent objects
 
+def determine_image_type(labels, confidences, img=None):
+    """
+    Determine the type of image based on detected objects and image properties
+    
+    Args:
+        labels: List of detected object labels
+        confidences: List of detection confidences
+        img: OpenCV image (optional)
+    
+    Returns:
+        str: Image type classification (document, portrait, scene)
+    """
+    # Default type
+    image_type = "scene"
+    
+    # Check for portrait - a single person with high confidence
+    if "person" in labels:
+        person_count = labels.count("person")
+        person_confidences = [confidences[i] for i, label in enumerate(labels) if label == "person"]
+        avg_person_confidence = sum(person_confidences) / len(person_confidences) if person_confidences else 0
+        
+        if person_count == 1 and avg_person_confidence > 0.7:
+            image_type = "portrait"
+        elif person_count > 0:
+            image_type = "scene with people"
+    
+    # If we have the image and no objects detected, check if it looks like a document
+    if img is not None and len(labels) == 0:
+        try:
+            # Check if likely a document (e.g., predominantly white/light background)
+            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+            white_pixels = np.sum(gray > 200)
+            total_pixels = gray.size
+            white_ratio = white_pixels / total_pixels
+            
+            if white_ratio > 0.7:
+                image_type = "document"
+                
+            # Check for text-like content (horizontal lines of consistent height)
+            edges = cv2.Canny(gray, 50, 150)
+            lines = cv2.HoughLinesP(edges, 1, np.pi/180, 100, minLineLength=100, maxLineGap=20)
+            if lines is not None and len(lines) > 10:
+                horizontal_lines = 0
+                for line in lines:
+                    x1, y1, x2, y2 = line[0]
+                    angle = abs(np.arctan2(y2 - y1, x2 - x1) * 180 / np.pi)
+                    if angle < 10 or angle > 170:  # Nearly horizontal
+                        horizontal_lines += 1
+                
+                if horizontal_lines > 5:
+                    image_type = "document"
+        except Exception as e:
+            logging.error(f"Error in document detection: {str(e)}")
+    
+    return image_type
+
+def detect_objects_torch(image_path_or_object):
+    """
+    Detect objects in an image using PyTorch models
+    
+    Args:
+        image_path_or_object: Path to the image file or PIL Image object
+        
+    Returns:
+        dict: Dictionary containing detected objects and metadata
+    """
+    try:
+        # Handle both PIL image and path
+        if isinstance(image_path_or_object, str):
+            pil_image = Image.open(image_path_or_object).convert('RGB')
+        else:
+            pil_image = image_path_or_object.convert('RGB')
+        
+        # Define transformation
+        transform = transforms.Compose([
+            transforms.ToTensor(),
+        ])
+        
+        # Transform the image
+        img_tensor = transform(pil_image)
+        
+        # Load model
+        model = torchvision.models.detection.fasterrcnn_resnet50_fpn(pretrained=True)
+        model.eval()
+        
+        # Get predictions
+        with torch.no_grad():
+            predictions = model([img_tensor])[0]
+        
+        # Extract results
+        boxes = predictions['boxes'].cpu().numpy()
+        labels = predictions['labels'].cpu().numpy()
+        scores = predictions['scores'].cpu().numpy()
+        
+        # Filter results by score
+        threshold = 0.5
+        keep = scores > threshold
+        
+        filtered_boxes = boxes[keep].astype(int)
+        filtered_labels = labels[keep]
+        filtered_scores = scores[keep]
+        
+        # Convert to output format
+        result_labels = []
+        result_confidences = []
+        result_boxes = []
+        
+        for i in range(len(filtered_labels)):
+            label_idx = filtered_labels[i]
+            if label_idx < len(COCO_INSTANCE_CATEGORY_NAMES):
+                label = COCO_INSTANCE_CATEGORY_NAMES[label_idx]
+                if label != 'N/A':  # Skip undefined classes
+                    result_labels.append(label)
+                    result_confidences.append(float(filtered_scores[i]))
+                    # Convert box format to [startX, startY, endX, endY]
+                    x1, y1, x2, y2 = filtered_boxes[i]
+                    result_boxes.append([int(x1), int(y1), int(x2), int(y2)])
+        
+        # Determine image type based on detected objects
+        # Convert PIL to numpy for analysis if needed
+        np_image = np.array(pil_image)
+        image_type = determine_image_type(result_labels, result_confidences, 
+                                         cv2.cvtColor(np_image, cv2.COLOR_RGB2BGR))
+        
+        # Create the result object
+        result = {
+            "count": len(result_labels),
+            "items": [
+                {"label": result_labels[i], "confidence": result_confidences[i], "box": result_boxes[i]} 
+                for i in range(len(result_labels))
+            ],
+            "image_type": image_type,
+            "dominant_objects": _get_dominant_objects(result_labels, result_confidences)
+        }
+        
+        return result
+        
+    except Exception as e:
+        logging.error(f"Error in PyTorch object detection: {str(e)}")
+        # Fall back to OpenCV
+        return detect_objects_fallback(image_path_or_object)
+
 def detect_objects_fallback(image_path_or_object):
     """
     A simplified fallback object detection when models aren't available
@@ -177,8 +350,12 @@ def detect_objects_fallback(image_path_or_object):
         white_ratio = white_pixels / total_pixels
         
         # Check if likely a portrait (face detection)
-        face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
-        faces = face_cascade.detectMultiScale(gray, 1.3, 5)
+        try:
+            face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+            faces = face_cascade.detectMultiScale(gray, 1.3, 5)
+        except Exception as face_error:
+            logging.error(f"Face detection failed: {str(face_error)}")
+            faces = []
         
         # Determine image type
         image_type = "scene"  # Default
