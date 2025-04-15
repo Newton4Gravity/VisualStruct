@@ -137,7 +137,16 @@ def detect_objects(image_path_or_object):
                     if label != 'N/A':  # Skip undefined classes
                         labels.append(label)
                         confidences.append(float(confidence))
-                        boxes.append([startX, startY, endX, endY])
+                        # Store bbox in standard format [x1, y1, x2, y2] with fixed boundaries
+                        startX = max(0, startX)
+                        startY = max(0, startY)
+                        endX = min(width, endX)
+                        endY = min(height, endY)
+                        boxes.append({
+                            "bbox": [int(startX), int(startY), int(endX), int(endY)],
+                            "confidence": float(confidence),
+                            "label": label
+                        })
         
         # If no objects detected, use fallback analysis for image type
         if not labels:
@@ -147,15 +156,13 @@ def detect_objects(image_path_or_object):
             # Determine image type based on detected objects
             image_type = determine_image_type(labels, confidences, img)
         
-        # Create the result object
+        # Create the result object with standardized format
         result = {
             "count": len(labels),
-            "items": [
-                {"label": labels[i], "confidence": confidences[i], "box": boxes[i]} 
-                for i in range(len(labels))
-            ],
+            "items": boxes,  # boxes now contains all necessary data in standard format
             "image_type": image_type,
-            "dominant_objects": _get_dominant_objects(labels, confidences)
+            "dominant_objects": _get_dominant_objects(labels, confidences),
+            "object_regions": boxes  # Explicit region information for visualization
         }
         
         return result
@@ -294,9 +301,19 @@ def detect_objects_torch(image_path_or_object):
                 if label != 'N/A':  # Skip undefined classes
                     result_labels.append(label)
                     result_confidences.append(float(filtered_scores[i]))
-                    # Convert box format to [startX, startY, endX, endY]
+                    # Convert box format to standardized dictionary format
                     x1, y1, x2, y2 = filtered_boxes[i]
-                    result_boxes.append([int(x1), int(y1), int(x2), int(y2)])
+                    # Ensure coordinates are within image bounds
+                    img_width, img_height = pil_image.size
+                    x1 = max(0, int(x1))
+                    y1 = max(0, int(y1))
+                    x2 = min(img_width, int(x2))
+                    y2 = min(img_height, int(y2))
+                    result_boxes.append({
+                        "bbox": [x1, y1, x2, y2],
+                        "confidence": float(filtered_scores[i]),
+                        "label": label
+                    })
         
         # Determine image type based on detected objects
         # Convert PIL to numpy for analysis if needed
@@ -304,15 +321,13 @@ def detect_objects_torch(image_path_or_object):
         image_type = determine_image_type(result_labels, result_confidences, 
                                          cv2.cvtColor(np_image, cv2.COLOR_RGB2BGR))
         
-        # Create the result object
+        # Create the result object with standardized format
         result = {
             "count": len(result_labels),
-            "items": [
-                {"label": result_labels[i], "confidence": result_confidences[i], "box": result_boxes[i]} 
-                for i in range(len(result_labels))
-            ],
+            "items": result_boxes,  # result_boxes now contains all necessary data in standard format
             "image_type": image_type,
-            "dominant_objects": _get_dominant_objects(result_labels, result_confidences)
+            "dominant_objects": _get_dominant_objects(result_labels, result_confidences),
+            "object_regions": result_boxes  # Explicit region information for visualization
         }
         
         return result

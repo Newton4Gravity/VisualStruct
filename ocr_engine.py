@@ -116,6 +116,7 @@ def extract_text(image_path_or_object):
 
 def _run_primary_ocr(image):
     """Run the primary OCR engine (Tesseract)"""
+    # Get full text
     text = pytesseract.image_to_string(image, config=OCR_CONFIG)
     
     # Process extracted text
@@ -123,13 +124,43 @@ def _run_primary_ocr(image):
     words = sum(len(line.split()) for line in lines)
     characters = sum(len(line) for line in lines)
     
-    # Try to detect the language
+    # Get detailed data including bounding boxes
     try:
-        lang_data = pytesseract.image_to_data(image, output_type=pytesseract.Output.DICT)
-        langs = [lang for lang in lang_data.get('lang', []) if lang and lang != 'eng']
+        data = pytesseract.image_to_data(image, output_type=pytesseract.Output.DICT)
+        
+        # Extract words with their positions
+        text_regions = []
+        for i in range(len(data['text'])):
+            if data['text'][i].strip():
+                # Get bounding box
+                x, y, w, h = data['left'][i], data['top'][i], data['width'][i], data['height'][i]
+                
+                # Calculate confidence
+                conf = int(data['conf'][i]) if data['conf'][i] != '-1' else 0
+                conf_normalized = max(0, min(conf / 100, 1.0))  # Convert to 0-1 range
+                
+                # Add to regions
+                text_regions.append({
+                    'text': data['text'][i],
+                    'bbox': [x, y, x+w, y+h],  # [x1, y1, x2, y2] format
+                    'confidence': conf_normalized,
+                    'block_num': data['block_num'][i],
+                    'line_num': data['line_num'][i],
+                    'word_num': data['word_num'][i]
+                })
+                
+        # Try to detect the language
+        langs = [lang for lang in data.get('lang', []) if lang and lang != 'eng']
         dominant_lang = max(set(langs), key=langs.count) if langs else 'en'
-    except:
-        dominant_lang = 'en'  # Default
+        
+        # Calculate average confidence
+        confidences = [r['confidence'] for r in text_regions]
+        avg_confidence = sum(confidences) / len(confidences) if confidences else 0.5
+    except Exception as e:
+        logging.warning(f"Failed to extract detailed OCR data: {str(e)}")
+        text_regions = []
+        dominant_lang = 'en'
+        avg_confidence = 0.5 if words > 0 else 0
     
     return {
         "content": text,
@@ -140,7 +171,8 @@ def _run_primary_ocr(image):
         "line_count": len(lines),
         "is_text_heavy": bool(lines) and words > 50,
         "language": dominant_lang,
-        "confidence": 0.9 if words > 20 else (0.7 if words > 5 else 0.5)
+        "confidence": avg_confidence,
+        "text_regions": text_regions  # Now includes bounding box information
     }
 
 def _run_secondary_ocr(image):
@@ -157,18 +189,39 @@ def _run_secondary_ocr(image):
     
     # Extract text from PaddleOCR format
     extracted_text = []
+    text_regions = []
     confidence_sum = 0
     confidence_count = 0
     
+    # PaddleOCR returns results in a different format than Tesseract
     for idx in range(len(result)):
         res = result[idx]
         for line in res:
             if len(line) >= 2:
-                text = line[1][0]  # Text content
-                conf = line[1][1]  # Confidence
-                extracted_text.append(text)
-                confidence_sum += conf
-                confidence_count += 1
+                # Extract position information for the region
+                # PaddleOCR bbox format is [[x1,y1],[x2,y1],[x2,y2],[x1,y2]]
+                if len(line) > 0 and len(line[0]) == 4:
+                    points = line[0]
+                    x1 = int(min(p[0] for p in points))
+                    y1 = int(min(p[1] for p in points))
+                    x2 = int(max(p[0] for p in points))
+                    y2 = int(max(p[1] for p in points))
+                    
+                    # Extract text content and confidence
+                    text = line[1][0]  # Text content
+                    conf = float(line[1][1])  # Confidence
+                    
+                    # Save both text and region data
+                    extracted_text.append(text)
+                    confidence_sum += conf
+                    confidence_count += 1
+                    
+                    # Add to text regions with bbox
+                    text_regions.append({
+                        'text': text,
+                        'bbox': [x1, y1, x2, y2],  # Convert to [x1, y1, x2, y2] format
+                        'confidence': conf
+                    })
     
     # Process extracted text
     text = "\n".join(extracted_text)
@@ -186,7 +239,8 @@ def _run_secondary_ocr(image):
         "line_count": len(lines),
         "is_text_heavy": bool(lines) and words > 50,
         "language": "en",  # Default, PaddleOCR doesn't provide language info in this format
-        "confidence": avg_confidence
+        "confidence": avg_confidence,
+        "text_regions": text_regions  # Now includes bounding box information
     }
 
 def preprocess_image_for_ocr(image):
