@@ -10,6 +10,7 @@ from core.logger import log_event, log_processing_step, log_error
 from PIL import Image, ImageOps
 import asyncio
 from werkzeug.utils import secure_filename
+from core.fallback import generate_fallback_output, should_use_fallback
 
 # Set up logging
 logging.basicConfig(
