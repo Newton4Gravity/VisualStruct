@@ -1,6 +1,10 @@
 from PIL import Image, ImageOps, ImageDraw
 import os
 import logging
+import tempfile
+import gc
+import time
+import shutil
 
 def resize_image(input_path, output_path=None, max_size=2048):
     """
@@ -109,9 +113,9 @@ def save_debug_image(img, out_path, label="", metadata=None):
         logging.error(f"Error saving debug image: {str(e)}")
         return None
 
-def validate_image(file_path, max_size_mb=30):
+def validate_image(file_path, max_size_mb=20):
     """
-    Validates an image file for processing.
+    Validates an image file for processing with enhanced error checking.
     
     Args:
         file_path (str): Path to the image file
@@ -135,8 +139,128 @@ def validate_image(file_path, max_size_mb=30):
     try:
         with Image.open(file_path) as img:
             # Try accessing some properties to verify the image is valid
-            img.size
-            img.mode
+            width, height = img.size
+            mode = img.mode
+            
+            # Check for unreasonably large dimensions that might cause memory issues
+            if width * height > 100000000:  # More than 100 megapixels
+                return False, f"Image dimensions too large ({width}×{height}). Maximum recommended is 10000×10000 pixels."
+                
+            # Check for unsupported modes
+            if mode not in ('RGB', 'RGBA', 'L', 'P'):
+                return False, f"Image mode '{mode}' is not fully supported. Please convert to RGB or RGBA."
+                
         return True, None
     except Exception as e:
+        logging.error(f"Image validation failed: {str(e)}")
         return False, f"Invalid image file: {str(e)}"
+
+def process_large_image(input_path, temp_dir=None, max_size=2048):
+    """
+    Process large images with memory-efficient handling to prevent crashes.
+    
+    Args:
+        input_path (str): Path to the input image file
+        temp_dir (str, optional): Directory to store temporary files
+        max_size (int): Maximum dimensions (width or height) for processing
+        
+    Returns:
+        tuple: (success, result_or_error_message)
+            - If successful: (True, processed_image_path)
+            - If failed: (False, error_message)
+    """
+    # Use system temp directory if none specified
+    if temp_dir is None:
+        temp_dir = "temp/uploads"
+    
+    os.makedirs(temp_dir, exist_ok=True)
+    temp_file = os.path.join(temp_dir, f"resized_{os.path.basename(input_path)}")
+    
+    try:
+        # Process in blocks to avoid memory issues
+        start_time = time.time()
+        logging.info(f"Starting large image processing: {input_path}")
+        
+        # Try to get basic metadata without loading the whole image
+        with Image.open(input_path) as img:
+            original_width, original_height = img.size
+            original_format = img.format or "JPEG"
+            original_mode = img.mode
+            logging.info(f"Image size: {original_width}x{original_height}, Format: {original_format}, Mode: {original_mode}")
+        
+        # Resize the image to max_size (default: 2048px max dimension)
+        resize_image(input_path, temp_file, max_size)
+        
+        # Force garbage collection to free memory
+        gc.collect()
+        
+        processing_time = time.time() - start_time
+        logging.info(f"Image processed successfully in {processing_time:.2f}s: {temp_file}")
+        
+        return True, temp_file
+    except Exception as e:
+        error_msg = f"Failed to process large image: {str(e)}"
+        logging.error(error_msg)
+        # Try to clean up temp files
+        try:
+            if os.path.exists(temp_file):
+                os.remove(temp_file)
+        except:
+            pass
+        return False, error_msg
+
+def cleanup_image_files(file_paths, delay=0):
+    """
+    Clean up temporary image files safely.
+    
+    Args:
+        file_paths (list): List of file paths to clean up
+        delay (int): Optional delay in seconds before deletion
+    """
+    if delay > 0:
+        time.sleep(delay)
+        
+    for file_path in file_paths:
+        try:
+            if os.path.exists(file_path):
+                os.remove(file_path)
+                logging.debug(f"Cleaned up temp file: {file_path}")
+        except Exception as e:
+            logging.warning(f"Failed to clean up {file_path}: {str(e)}")
+
+def check_image_corruption(image_path):
+    """
+    Performs extended checks to detect image corruption.
+    
+    Args:
+        image_path (str): Path to the image file
+        
+    Returns:
+        tuple: (is_corrupt, reason)
+    """
+    try:
+        with Image.open(image_path) as img:
+            # Try to load the full image data to check for corruption
+            img.load()
+            
+            # Check for unusual image characteristics
+            width, height = img.size
+            aspect_ratio = width / height if height > 0 else 0
+            
+            # Check for suspicious aspect ratios
+            if aspect_ratio > 20 or aspect_ratio < 0.05:
+                return True, f"Unusual aspect ratio: {aspect_ratio:.2f}"
+                
+            # Check for suspicious sizes
+            if width < 10 or height < 10:
+                return True, f"Image too small: {width}x{height}"
+                
+            # Check for valid bands
+            if hasattr(img, 'getbands'):
+                bands = img.getbands()
+                if not bands:
+                    return True, "No image bands detected"
+            
+            return False, None
+    except Exception as e:
+        return True, f"Image corruption detected: {str(e)}"

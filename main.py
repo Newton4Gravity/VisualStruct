@@ -1201,11 +1201,26 @@ def index():
     </html>
     ''')
 
+@app.errorhandler(413)
+def request_entity_too_large(error):
+    """Handle file size limit exceeded error"""
+    return jsonify({
+        'error': 'File size exceeds the limit (20MB)',
+        'status': 'error',
+        'code': 413
+    }), 413
+
 @app.route('/upload/', methods=['POST'])
 def handle_upload():
-    """Handle file upload and processing for image analysis with improved progress tracking"""
-    from image_handler import validate_image, resize_image, get_image_metadata, save_debug_image
+    """Handle file upload and processing for image analysis with enhanced memory management and error handling"""
+    from image_handler import (
+        validate_image, resize_image, get_image_metadata, save_debug_image,
+        process_large_image, cleanup_image_files, check_image_corruption
+    )
+    import threading
 
+    # List to track temporary files for cleanup
+    temp_files = []
     temp_path = None
     debug_path = None
 
@@ -1232,39 +1247,126 @@ def handle_upload():
             return jsonify({"error": "Please upload an image file"}), 400
 
         # Create temp directories
-        temp_dir = os.path.join('temp', 'uploads')
-        debug_dir = os.path.join('logs', 'debug_images')
+        temp_dir = app.config['TEMP_FOLDER']
+        debug_dir = app.config['DEBUG_FOLDER']
         os.makedirs(temp_dir, exist_ok=True)
         os.makedirs(debug_dir, exist_ok=True)
 
-        # Save to temporary file
+        # Generate a secure filename with UUID to prevent collisions
         unique_id = str(uuid.uuid4())
-        secure_name = secure_filename(file.filename)
+        original_filename = file.filename
+        secure_name = secure_filename(original_filename)
         filename_parts = os.path.splitext(secure_name)
         temp_path = os.path.join(temp_dir, f"{filename_parts[0]}_{unique_id}{filename_parts[1]}")
-        file.save(temp_path)
+        
+        # Add to temp files for tracking and cleanup
+        temp_files.append(temp_path)
+
+        # Save the uploaded file using chunks to minimize memory usage
+        try:
+            logging.info(f"Saving uploaded file: {original_filename}")
+            
+            # Use chunked writing to avoid memory issues with large files
+            chunk_size = 8192  # 8KB chunks
+            with open(temp_path, 'wb') as f:
+                while True:
+                    chunk = file.stream.read(chunk_size)
+                    if not chunk:
+                        break
+                    f.write(chunk)
+            
+            logging.info(f"File saved to {temp_path}")
+        except Exception as e:
+            error_detail = traceback.format_exc()
+            logging.error(f"Error saving file: {str(e)}\n{error_detail}")
+            cleanup_image_files(temp_files)
+            return jsonify({"error": f"Error saving file: {str(e)}"}), 500
 
         # Get original metadata
+        log_processing_step('extract_metadata', temp_path)
         original_metadata = get_image_metadata(temp_path)
+        original_metadata['filename'] = original_filename
+        original_metadata['secure_filename'] = secure_name
 
-        # Validate the image
+        # Validate the image with enhanced validation
         is_valid, error_message = validate_image(temp_path, MAX_SIZE_MB)
         if not is_valid:
+            cleanup_image_files(temp_files)
             return jsonify({"error": "Invalid image", "detail": error_message}), 400
 
-        # Process the image
+        # Check for image corruption
+        is_corrupt, corruption_reason = check_image_corruption(temp_path)
+        if is_corrupt:
+            cleanup_image_files(temp_files)
+            return jsonify({
+                'error': f"Image appears to be corrupted: {corruption_reason}",
+                'status': 'error'
+            }), 400
+
+        # Process large image with memory-efficient handling
+        processing_start = time.time()
+        
+        # Debug image path (save original for debugging)
         debug_path = os.path.join(debug_dir, f"debug_{filename_parts[0]}_{unique_id}{filename_parts[1]}")
-        image = resize_image(temp_path, output_path=None, max_size=MAX_RESOLUTION[0])
-
-        if image is None:
-            return jsonify({"error": "Failed to process image"}), 500
-
-        # Extract text and detect objects
-        text_data = extract_text(image)
-        object_data = detect_objects(image)
-
-        # Format results
-        structured = format_output(image, text_data, object_data, filename=file.filename)
+        
+        # Use memory-efficient large image processing
+        success, result = process_large_image(
+            temp_path, 
+            temp_dir=temp_dir, 
+            max_size=MAX_RESOLUTION[0]
+        )
+        
+        if not success:
+            cleanup_image_files(temp_files)
+            return jsonify({"error": f"Failed to process image: {result}"}), 500
+            
+        processed_path = result
+        temp_files.append(processed_path)
+        
+        # Load the processed image
+        try:
+            with Image.open(processed_path) as img:
+                # Extract text with better error handling
+                log_processing_step('extract_text', processed_path)
+                text_data = extract_text(processed_path)
+                
+                # Detect objects with better error handling
+                log_processing_step('detect_objects', processed_path)
+                object_data = detect_objects(processed_path)
+                
+                # Force garbage collection to free memory
+                gc.collect()
+                
+                # Format results
+                structured = format_output(img, text_data, object_data, filename=original_filename)
+                
+                # Add original metadata
+                structured['metadata'].update(original_metadata)
+                
+                # Calculate resize ratio for coordinate scaling
+                orig_width = original_metadata.get('width', 0)
+                orig_height = original_metadata.get('height', 0)
+                
+                # Add processing time information
+                processing_time = time.time() - processing_start
+                structured['metadata']['processing_time_seconds'] = round(processing_time, 2)
+                
+                # Store original dimensions
+                structured['metadata']['original_width'] = orig_width
+                structured['metadata']['original_height'] = orig_height
+                
+                # Check if we should use fallback for better error handling
+                if should_use_fallback(text_data, object_data):
+                    fallback_output = generate_fallback_output(structured)
+                    if fallback_output:
+                        structured['fallback'] = fallback_output
+                        structured['status'] = 'fallback_used'
+                        logging.warning(f"Fallback mechanism used for {secure_name}")
+        except Exception as e:
+            error_detail = traceback.format_exc()
+            logging.error(f"Error processing image content: {str(e)}\n{error_detail}")
+            cleanup_image_files(temp_files)
+            return jsonify({"error": f"Error processing image: {str(e)}"}), 500
 
         return jsonify(structured)
 
