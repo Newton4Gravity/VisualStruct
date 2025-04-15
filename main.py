@@ -1119,6 +1119,12 @@ def handle_upload():
             # We need to pass None as output_path to get the image object back
             image = resize_image(temp_path, output_path=None, max_size=MAX_RESOLUTION[0])
             
+            if image is None:
+                return jsonify({
+                    "error": "Image processing failed",
+                    "detail": "Failed to resize image"
+                }), 500
+                
             # Get new dimensions after resizing
             new_width, new_height = image.size
             

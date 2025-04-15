@@ -30,10 +30,14 @@ def detect_objects(image_path_or_object):
         height, width = img.shape[:2]
         
         # Load pre-trained model and configuration
-        net = cv2.dnn.readNetFromCaffe(
-            'models/MobileNetSSD_deploy.prototxt',
-            'models/MobileNetSSD_deploy.caffemodel'
-        )
+        try:
+            net = cv2.dnn.readNetFromCaffe(
+                'models/MobileNetSSD_deploy.prototxt',
+                'models/MobileNetSSD_deploy.caffemodel'
+            )
+        except Exception as e:
+            logging.warning(f"Could not load model files: {str(e)}")
+            return detect_objects_fallback(image_path_or_object)
         
         # COCO dataset class names
         CLASSES = ["background", "person", "bicycle", "car", "motorcycle", 
