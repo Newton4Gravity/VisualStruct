@@ -136,5 +136,30 @@
     "type": "processing_completed",
     "image_type": "unknown",
     "processing_time": 3.56
+  },
+  {
+    "timestamp": 1744721313.362312,
+    "type": "upload_started"
+  },
+  {
+    "timestamp": 1744721531.5489633,
+    "type": "upload_started"
+  },
+  {
+    "timestamp": "2025-04-15T12:52:11.552067",
+    "type": "processing_step",
+    "step": "file_saved",
+    "image_path": "temp/uploads/blank_b4d02c88-b841-459c-96e6-25aca61ddbb6.jpg",
+    "metadata": {
+      "filename": "blank.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 102400
+    }
+  },
+  {
+    "timestamp": "2025-04-15T12:52:12.104437",
+    "type": "error",
+    "message": "Invalid image: Invalid image file: cannot identify image file 'temp/uploads/blank_b4d02c88-b841-459c-96e6-25aca61ddbb6.jpg'",
+    "source": "validate_image"
   }
 ]
