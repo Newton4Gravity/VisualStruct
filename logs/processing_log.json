@@ -1,0 +1,140 @@
+[
+  {
+    "timestamp": 1744679480.3439398,
+    "type": "upload_started"
+  },
+  {
+    "timestamp": "2025-04-15T01:11:20.925915",
+    "type": "processing_step",
+    "step": "file_saved",
+    "image_path": "temp/uploads/IMG_3794_1ae23f47-3e4e-498a-84f6-bb2451e75cc4.png",
+    "metadata": {
+      "filename": "IMG_3794.png",
+      "content_type": "image/png",
+      "size_bytes": 14308029
+    }
+  },
+  {
+    "timestamp": "2025-04-15T01:11:20.969092",
+    "type": "processing_step",
+    "step": "metadata_extracted",
+    "image_path": "temp/uploads/IMG_3794_1ae23f47-3e4e-498a-84f6-bb2451e75cc4.png",
+    "metadata": {
+      "width": 2610,
+      "height": 3480,
+      "format": "PNG",
+      "mode": "RGBA",
+      "file_size": 14308029,
+      "file_size_mb": 13.65
+    }
+  },
+  {
+    "timestamp": "2025-04-15T01:11:23.724004",
+    "type": "processing_step",
+    "step": "image_resized",
+    "image_path": "logs/debug_images/debug_IMG_3794_1ae23f47-3e4e-498a-84f6-bb2451e75cc4.png",
+    "metadata": {
+      "original_width": 2610,
+      "original_height": 3480,
+      "new_width": 1536,
+      "new_height": 2048,
+      "resize_ratio": 0.59,
+      "processing_time": "0.63s"
+    }
+  },
+  {
+    "timestamp": "2025-04-15T01:11:27.225290",
+    "type": "processing_step",
+    "step": "ocr_completed",
+    "metadata": {
+      "word_count": 0,
+      "character_count": 0,
+      "processing_time": 3.5
+    }
+  },
+  {
+    "timestamp": "2025-04-15T01:11:27.999037",
+    "type": "processing_step",
+    "step": "object_detection_completed",
+    "metadata": {
+      "object_count": 0,
+      "image_type": "unknown",
+      "processing_time": 0.77
+    }
+  },
+  {
+    "timestamp": "2025-04-15T01:11:27.999691",
+    "type": "processing_completed",
+    "image_type": "unknown",
+    "processing_time": 4.9
+  },
+  {
+    "timestamp": 1744680823.4319518,
+    "type": "upload_started"
+  },
+  {
+    "timestamp": "2025-04-15T01:33:44.199788",
+    "type": "processing_step",
+    "step": "file_saved",
+    "image_path": "temp/uploads/IMG_3794_03c55c2f-f333-4597-abf5-99304f0f5e49.png",
+    "metadata": {
+      "filename": "IMG_3794.png",
+      "content_type": "image/png",
+      "size_bytes": 14308029
+    }
+  },
+  {
+    "timestamp": "2025-04-15T01:33:44.244268",
+    "type": "processing_step",
+    "step": "metadata_extracted",
+    "image_path": "temp/uploads/IMG_3794_03c55c2f-f333-4597-abf5-99304f0f5e49.png",
+    "metadata": {
+      "width": 2610,
+      "height": 3480,
+      "format": "PNG",
+      "mode": "RGBA",
+      "file_size": 14308029,
+      "file_size_mb": 13.65
+    }
+  },
+  {
+    "timestamp": "2025-04-15T01:33:46.378629",
+    "type": "processing_step",
+    "step": "image_resized",
+    "image_path": "logs/debug_images/debug_IMG_3794_03c55c2f-f333-4597-abf5-99304f0f5e49.png",
+    "metadata": {
+      "original_width": 2610,
+      "original_height": 3480,
+      "new_width": 1536,
+      "new_height": 2048,
+      "resize_ratio": 0.59,
+      "processing_time": "0.56s"
+    }
+  },
+  {
+    "timestamp": "2025-04-15T01:33:48.721168",
+    "type": "processing_step",
+    "step": "ocr_completed",
+    "metadata": {
+      "word_count": 0,
+      "character_count": 0,
+      "processing_time": 2.34
+    }
+  },
+  {
+    "timestamp": "2025-04-15T01:33:49.378817",
+    "type": "processing_step",
+    "step": "object_detection_completed",
+    "metadata": {
+      "object_count": 0,
+      "image_type": "unknown",
+      "processing_time": 0.66
+    }
+  },
+  {
+    "timestamp": "2025-04-15T01:33:49.379500",
+    "type": "processing_completed",
+    "image_type": "unknown",
+    "processing_time": 3.56
+  }
+]
