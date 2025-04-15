@@ -595,7 +595,6 @@ def index():
                 analyzeBtn.disabled = true;
                 selectedFile.style.display = 'none';
             }
-            const resultsContainer = document.getElementById('results-container');
             const progressBar = document.getElementById('progressBar');
             const processingStage = document.getElementById('processingStage');
             const stepsProgress = document.getElementById('stepsProgress');

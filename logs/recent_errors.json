@@ -72,6 +72,58 @@
         "line": 572
       },
       "stack": "SyntaxError: Identifier 'resultsContainer' has already been declared"
+    },
+    {
+      "type": "js",
+      "message": "SyntaxError: Cannot declare a const variable twice: 'resultsContainer'.",
+      "timestamp": "2025-04-15T00:01:02.443600",
+      "source_file": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+      "details": {
+        "url": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+        "line": 572
+      }
+    },
+    {
+      "type": "js",
+      "message": "Uncaught SyntaxError: Invalid or unexpected token",
+      "timestamp": "2025-04-15T00:01:57.197260",
+      "source_file": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+      "details": {
+        "url": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+        "line": 906
+      },
+      "stack": "SyntaxError: Invalid or unexpected token"
+    },
+    {
+      "type": "js",
+      "message": "SyntaxError: Unexpected EOF",
+      "timestamp": "2025-04-15T00:01:58.638379",
+      "source_file": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+      "details": {
+        "url": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+        "line": 906
+      }
+    },
+    {
+      "type": "js",
+      "message": "SyntaxError: Unexpected EOF",
+      "timestamp": "2025-04-15T00:02:42.143151",
+      "source_file": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+      "details": {
+        "url": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+        "line": 907
+      }
+    },
+    {
+      "type": "js",
+      "message": "Uncaught SyntaxError: Invalid or unexpected token",
+      "timestamp": "2025-04-15T00:02:52.335326",
+      "source_file": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+      "details": {
+        "url": "https://e5b3c1be-c1e9-4809-b231-211a9495bcbf-00-1axo3i7i0xbmk.janeway.replit.dev/",
+        "line": 906
+      },
+      "stack": "SyntaxError: Invalid or unexpected token"
     }
   ]
 }
