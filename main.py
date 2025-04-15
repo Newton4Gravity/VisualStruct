@@ -774,12 +774,22 @@ def index():
                         // Clear the progress interval when we get a response
                         clearInterval(progressInterval);
                         
-                        if (!response.ok) {
-                            return response.json().then(data => {
+                        // Also get the JSON data even for error responses
+                        return response.json().then(data => {
+                            // For complete failures (status 500), throw an error
+                            if (response.status === 500) {
                                 throw new Error(data.error || 'An error occurred during processing');
-                            });
-                        }
-                        return response.json();
+                            }
+                            
+                            // For partial failures (status 207 with fallback data), 
+                            // add a warning flag but still process the response
+                            if (response.status === 207) {
+                                data._fallbackMode = true;
+                                data._warningMessage = data.summary?.error || 'Partial processing with fallback';
+                            }
+                            
+                            return data;
+                        });
                     })
                     .then(data => {
                         // Show 100% when done
@@ -850,9 +860,39 @@ def index():
                     // Create a better structured display
                     resultsContainer.style.display = 'block';
                     
+                    // Check if we're in fallback mode
+                    const isFallbackMode = data._fallbackMode || data.fallback || data.summary?.fallback_mode;
+                    
                     // Start with base HTML structure
                     let html = `
                         <h3 class="mb-4">Analysis Results</h3>
+                    `;
+                    
+                    // Add fallback warning if needed
+                    if (isFallbackMode) {
+                        const fallbackReason = data.fallback?.reason || 
+                                              data.summary?.fallback_reason || 
+                                              data._warningMessage || 
+                                              'Processing issues detected - showing limited results';
+                        
+                        html += `
+                            <div class="fallback-warning mb-4">
+                                <div class="warning-icon">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
+                                        <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
+                                        <path d="M7.002 11a1 1 0 1 1 2 0 1 1 0 0 1-2 0zM7.1 4.995a.905.905 0 1 1 1.8 0l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 4.995z"/>
+                                    </svg>
+                                </div>
+                                <div class="warning-text">
+                                    <h5>Limited Processing Results</h5>
+                                    <p>${fallbackReason}</p>
+                                </div>
+                            </div>
+                        `;
+                    }
+                    
+                    // Add document type
+                    html += `
                         <div class="result-card mb-4">
                             <h4>Document Type</h4>
                             <p class="result-value">${data.document_type || data.metadata?.image_type || 'Unknown'}</p>
@@ -927,6 +967,31 @@ def index():
                             <div class="result-card mb-4">
                                 <h4>Scene Description</h4>
                                 <p class="scene-description">${data.summary.description}</p>
+                            </div>
+                        `;
+                    }
+                    
+                    // Add fallback information if available
+                    if (data.fallback) {
+                        html += `
+                            <div class="result-card mb-4 fallback-section">
+                                <h4>Processing Notes</h4>
+                                <p class="fallback-message">${data.fallback.user_friendly_summary || 'Limited information available for this image.'}</p>
+                                ${data.fallback.metadata_snapshot ? `
+                                    <div class="fallback-metadata">
+                                        <h5>Image Details</h5>
+                                        <div class="result-info-grid">
+                                            <div class="result-info-item">
+                                                <span class="info-label">Original Size:</span>
+                                                <span class="info-value">${data.fallback.metadata_snapshot.original_size || 'Unknown'}</span>
+                                            </div>
+                                            <div class="result-info-item">
+                                                <span class="info-label">Format:</span>
+                                                <span class="info-value">${data.fallback.metadata_snapshot.format || 'Unknown'}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ` : ''}
                             </div>
                         `;
                     }
@@ -1053,6 +1118,51 @@ def index():
                         
                         .mb-4 {
                             margin-bottom: 1.5rem;
+                        }
+                        
+                        .fallback-warning {
+                            background-color: rgba(255, 190, 11, 0.15);
+                            border-left: 4px solid #ffbe0b;
+                            padding: 1rem;
+                            border-radius: 6px;
+                            display: flex;
+                            align-items: flex-start;
+                            gap: 1rem;
+                        }
+                        
+                        .warning-icon {
+                            color: #ffbe0b;
+                            flex-shrink: 0;
+                            margin-top: 0.2rem;
+                        }
+                        
+                        .warning-text h5 {
+                            margin-top: 0;
+                            margin-bottom: 0.5rem;
+                            color: #ffbe0b;
+                            font-size: 1rem;
+                        }
+                        
+                        .warning-text p {
+                            margin: 0;
+                            font-size: 0.9rem;
+                            opacity: 0.9;
+                        }
+                        
+                        .fallback-section {
+                            background-color: rgba(255, 190, 11, 0.05);
+                            border: 1px solid rgba(255, 190, 11, 0.2);
+                        }
+                        
+                        .fallback-message {
+                            margin-bottom: 1rem;
+                            font-style: italic;
+                        }
+                        
+                        .fallback-metadata h5 {
+                            font-size: 0.95rem;
+                            margin: 1rem 0 0.5rem;
+                            color: rgba(255, 255, 255, 0.8);
                         }
                     `;
                     document.head.appendChild(style);
