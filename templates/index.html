@@ -138,6 +138,17 @@
                     </button>
                     <p class="small text-muted mt-2">Having upload issues? Use this test image to see how the analysis works</p>
                 </div>
+                
+                <div class="text-center mt-3 mb-4">
+                    <button class="btn btn-outline-primary" id="demo-btn">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-play-circle me-2" viewBox="0 0 16 16">
+                          <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
+                          <path d="M6.271 5.055a.5.5 0 0 1 .52.038l3.5 2.5a.5.5 0 0 1 0 .814l-3.5 2.5A.5.5 0 0 1 6 10.5v-5a.5.5 0 0 1 .271-.445z"/>
+                        </svg>
+                        View Demo Results
+                    </button>
+                    <p class="small text-muted mt-2">Show a demo of analysis results without server processing</p>
+                </div>
 
                 <div class="loading-spinner" id="loading-indicator">
                     <div class="spinner-border text-primary" role="status">
@@ -218,6 +229,14 @@
             if (testImageBtn) {
                 testImageBtn.addEventListener('click', function() {
                     processTestImage();
+                });
+            }
+            
+            // Handle demo button
+            const demoBtn = document.getElementById('demo-btn');
+            if (demoBtn) {
+                demoBtn.addEventListener('click', function() {
+                    showDemoResults();
                 });
             }
             
@@ -406,6 +425,200 @@
                         <p>${message}</p>
                     </div>
                 `;
+            }
+            
+            // Show demo results without server processing
+            function showDemoResults() {
+                // Reset UI
+                resultContainer.style.display = 'none';
+                resultContainer.innerHTML = '';
+                loadingIndicator.style.display = 'block';
+                progressBar.style.width = '10%';
+                
+                // Set initial status
+                processingStatus.textContent = 'Preparing demo results...';
+                estimatedTime.textContent = 'Loading demonstration...';
+                
+                // Show artificial progress
+                let progressPercent = 10;
+                const progressInterval = setInterval(() => {
+                    if (progressPercent < 95) {
+                        progressPercent += 5;
+                        progressBar.style.width = `${progressPercent}%`;
+                        
+                        if (progressPercent === 50) {
+                            processingStatus.textContent = 'Simulating analysis...';
+                        } else if (progressPercent === 80) {
+                            processingStatus.textContent = 'Preparing demo output...';
+                        }
+                    }
+                }, 50);
+                
+                // After brief delay, show demo results
+                setTimeout(() => {
+                    clearInterval(progressInterval);
+                    progressBar.style.width = '100%';
+                    processingStatus.textContent = 'Demo complete!';
+                    
+                    // Hide loading indicator after small delay
+                    setTimeout(() => {
+                        loadingIndicator.style.display = 'none';
+                        
+                        // Sample demo data options
+                        const demoOptions = [
+                            // Document demo
+                            {
+                                metadata: {
+                                    filename: "sample_document.jpg",
+                                    format: "JPEG",
+                                    size_mb: 2.4,
+                                    width: 1920,
+                                    height: 1080,
+                                    original_width: 3840,
+                                    original_height: 2160,
+                                    processing_time: {
+                                        total: 1.25,
+                                        ocr: 0.75,
+                                        object_detection: 0.5
+                                    }
+                                },
+                                text_content: {
+                                    detected_text: ["VisualStruct HD", "Document Analysis", "Sample text content", "For demonstration purposes"],
+                                    content: "VisualStruct HD\nDocument Analysis System\n\nSample text content extracted from a document image.\nThis is for demonstration purposes to show how the text extraction works.\n\nThe system can identify paragraphs, headers, and various text elements in documents, images, and other visual content.",
+                                    word_count: 35,
+                                    language: "en",
+                                    confidence: 0.92
+                                },
+                                visual_content: {
+                                    image_type: "document",
+                                    count: 3,
+                                    items: [
+                                        { label: "document", confidence: 0.95 },
+                                        { label: "text", confidence: 0.93 },
+                                        { label: "table", confidence: 0.87 }
+                                    ],
+                                    scene_description: "A business document with text and tabular content"
+                                }
+                            },
+                            // Portrait demo
+                            {
+                                metadata: {
+                                    filename: "sample_portrait.jpg",
+                                    format: "JPEG",
+                                    size_mb: 3.7,
+                                    width: 2048,
+                                    height: 3072,
+                                    original_width: 4096,
+                                    original_height: 6144,
+                                    processing_time: {
+                                        total: 1.65,
+                                        ocr: 0.35,
+                                        object_detection: 1.3
+                                    }
+                                },
+                                text_content: {
+                                    detected_text: ["Name tag", "Conference", "Badge"],
+                                    content: "Name tag visible on conference attendee\nADVANCED TECHNOLOGIES SUMMIT 2025",
+                                    word_count: 8,
+                                    language: "en",
+                                    confidence: 0.82
+                                },
+                                visual_content: {
+                                    image_type: "portrait",
+                                    count: 5,
+                                    items: [
+                                        { label: "person", confidence: 0.98 },
+                                        { label: "face", confidence: 0.97 },
+                                        { label: "clothing", confidence: 0.92 },
+                                        { label: "glasses", confidence: 0.85 },
+                                        { label: "name tag", confidence: 0.76 }
+                                    ],
+                                    scene_description: "A professional portrait photograph of a person in business attire"
+                                }
+                            },
+                            // Scene demo
+                            {
+                                metadata: {
+                                    filename: "sample_scene.jpg",
+                                    format: "JPEG",
+                                    size_mb: 5.2,
+                                    width: 2048,
+                                    height: 1365,
+                                    original_width: 4096,
+                                    original_height: 2730,
+                                    processing_time: {
+                                        total: 2.1,
+                                        ocr: 0.4,
+                                        object_detection: 1.7
+                                    }
+                                },
+                                text_content: {
+                                    detected_text: ["RESTAURANT", "OPEN", "Menu"],
+                                    content: "RESTAURANT\nOPEN\nDaily specials visible on menu board",
+                                    word_count: 7,
+                                    language: "en",
+                                    confidence: 0.78
+                                },
+                                visual_content: {
+                                    image_type: "scene",
+                                    count: 8,
+                                    items: [
+                                        { label: "restaurant", confidence: 0.94 },
+                                        { label: "table", confidence: 0.92 },
+                                        { label: "chair", confidence: 0.91 },
+                                        { label: "person", confidence: 0.89 },
+                                        { label: "food", confidence: 0.85 },
+                                        { label: "plate", confidence: 0.84 },
+                                        { label: "menu", confidence: 0.76 },
+                                        { label: "glass", confidence: 0.72 }
+                                    ],
+                                    scene_description: "A busy restaurant interior with tables, diners, and food"
+                                }
+                            },
+                            // Fallback demo
+                            {
+                                metadata: {
+                                    filename: "corrupted_image.png",
+                                    format: "PNG",
+                                    size_mb: 0.8,
+                                    width: 512,
+                                    height: 348,
+                                    original_width: 512,
+                                    original_height: 348,
+                                    processing_time: {
+                                        total: 0.45,
+                                        ocr: 0.15,
+                                        object_detection: 0.3
+                                    }
+                                },
+                                fallback: {
+                                    reason: "Unable to extract meaningful text or objects from this image",
+                                    user_friendly_summary: "This image could not be fully analyzed. This may be due to low image quality, lack of clear text, or content that our system doesn't recognize.",
+                                    suggested_prompt: "Describe an image that appears to be [type of content] with [key visual elements]."
+                                },
+                                text_content: {
+                                    detected_text: [],
+                                    content: "",
+                                    word_count: 0,
+                                    language: "unknown",
+                                    confidence: 0
+                                },
+                                visual_content: {
+                                    image_type: "unknown",
+                                    count: 0,
+                                    items: [],
+                                    error: "Unable to detect objects in this image"
+                                }
+                            }
+                        ];
+                        
+                        // Randomly select one of the demo options
+                        const demoData = demoOptions[Math.floor(Math.random() * demoOptions.length)];
+                        
+                        // Display demo results
+                        displayResults(demoData);
+                    }, 500);
+                }, 1500);
             }
             
             // Display results
