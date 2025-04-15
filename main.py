@@ -638,21 +638,37 @@ def index():
                         stepDuration = 1000;
                     }
                     
-                    // Detailed progress steps with percentages
+                    // Detailed progress steps with percentages and corresponding process phase labels
                     const simulatedProgressSteps = [
-                        { percent: 10, message: 'Starting upload... (10%)' },
-                        { percent: 20, message: 'Uploading file... (20%)' },
-                        { percent: 30, message: 'File transfer in progress... (30%)' },
-                        { percent: 40, message: 'File received. Checking format... (40%)' },
-                        { percent: 50, message: 'Validating image data... (50%)' },
-                        { percent: 60, message: 'Processing image... (60%)' },
-                        { percent: 70, message: 'Applying EXIF corrections... (70%)' },
-                        { percent: 75, message: 'Analyzing document structure... (75%)' },
-                        { percent: 80, message: 'Detecting document type... (80%)' },
-                        { percent: 85, message: 'Identifying objects in image... (85%)' },
-                        { percent: 90, message: 'Extracting text content... (90%)' },
-                        { percent: 95, message: 'Finalizing analysis results... (95%)' },
-                        { percent: 98, message: 'Almost done... (98%)' }
+                        // Phase 1: Upload (0-20%)
+                        { percent: 5, message: 'Initializing upload... (5%)', phase: 1 },
+                        { percent: 10, message: 'Starting upload... (10%)', phase: 1 },
+                        { percent: 15, message: 'Uploading file... (15%)', phase: 1 },
+                        { percent: 20, message: 'File transfer in progress... (20%)', phase: 1 },
+                        
+                        // Phase 2: Validation (20-40%)
+                        { percent: 25, message: 'File received successfully (25%)', phase: 2 },
+                        { percent: 30, message: 'Checking file format... (30%)', phase: 2 },
+                        { percent: 35, message: 'Validating image data... (35%)', phase: 2 },
+                        { percent: 40, message: 'Checking image dimensions... (40%)', phase: 2 },
+                        
+                        // Phase 3: Processing (40-60%)
+                        { percent: 45, message: 'Optimizing image... (45%)', phase: 3 },
+                        { percent: 50, message: 'Processing image data... (50%)', phase: 3 },
+                        { percent: 55, message: 'Applying EXIF corrections... (55%)', phase: 3 },
+                        { percent: 60, message: 'Resizing for optimal analysis... (60%)', phase: 3 },
+                        
+                        // Phase 4: Analysis (60-80%)
+                        { percent: 65, message: 'Analyzing document structure... (65%)', phase: 4 },
+                        { percent: 70, message: 'Detecting document type... (70%)', phase: 4 },
+                        { percent: 75, message: 'Identifying objects in image... (75%)', phase: 4 },
+                        { percent: 80, message: 'Extracting text content... (80%)', phase: 4 },
+                        
+                        // Phase 5: Results (80-100%)
+                        { percent: 85, message: 'Generating structured output... (85%)', phase: 5 },
+                        { percent: 90, message: 'Finalizing analysis results... (90%)', phase: 5 },
+                        { percent: 95, message: 'Preparing final data... (95%)', phase: 5 },
+                        { percent: 98, message: 'Almost done... (98%)', phase: 5 }
                     ];
                     
                     // Get step elements
@@ -685,8 +701,8 @@ def index():
                             progressBar.style.width = `${stepInfo.percent}%`;
                             progressText.textContent = stepInfo.message;
                             
-                            // Calculate which step we're on (1-5)
-                            const stepNumber = Math.min(5, Math.ceil((stepInfo.percent / 100) * 5));
+                            // Use the phase information directly from the step
+                            const stepNumber = stepInfo.phase || Math.min(5, Math.ceil((stepInfo.percent / 100) * 5));
                             
                             // Update step indicators
                             uploadSteps.forEach((step, index) => {
@@ -1025,7 +1041,9 @@ def index():
 
 @app.route('/upload/', methods=['POST'])
 def handle_upload():
-    """Handle file upload and processing for image analysis"""
+    """Handle file upload and processing for image analysis with improved progress tracking"""
+    from image_handler import validate_image, resize_image, get_image_metadata
+    
     temp_path = None
     try:
         # Basic request validation
@@ -1042,32 +1060,36 @@ def handle_upload():
         if not file_type.startswith('image/'):
             return jsonify({"error": "Please upload an image file"}), 400
         
-        # Save to temporary file to avoid memory issues
+        # Create a temp directory if it doesn't exist
+        temp_dir = os.path.join('/tmp', 'visualstruct_uploads')
+        os.makedirs(temp_dir, exist_ok=True)
+        
+        # Save to temporary file with a unique name to avoid conflicts
+        import uuid
+        unique_id = str(uuid.uuid4())
         secure_name = secure_filename(file.filename)
-        temp_path = os.path.join('/tmp', secure_name)
+        filename_parts = os.path.splitext(secure_name)
+        temp_path = os.path.join(temp_dir, f"{filename_parts[0]}_{unique_id}{filename_parts[1]}")
         file.save(temp_path)
         
-        # Size validation
-        file_size = os.path.getsize(temp_path)
-        file_size_mb = file_size / (1024 * 1024)
-        
-        if file_size_mb > MAX_SIZE_MB:
+        # Validate the image
+        is_valid, error_message = validate_image(temp_path, MAX_SIZE_MB)
+        if not is_valid:
             return jsonify({
-                "error": f"File exceeds max size of {MAX_SIZE_MB}MB",
-                "detail": f"Your file is {file_size_mb:.2f}MB"
-            }), 413
+                "error": "Invalid image",
+                "detail": error_message
+            }), 400
+        
+        # Get original metadata before processing
+        original_metadata = get_image_metadata(temp_path)
         
         # Image processing
         try:
-            # Open and preprocess image
-            image = Image.open(temp_path).convert("RGB")
-            original_width, original_height = image.size
+            # Use our image handler module to resize the image and get the resized image
+            # We need to pass None as output_path to get the image object back
+            image = resize_image(temp_path, output_path=None, max_size=MAX_RESOLUTION[0])
             
-            # Auto-rotate based on EXIF data
-            image = ImageOps.exif_transpose(image)
-            
-            # Resize to max resolution while maintaining aspect ratio
-            image.thumbnail(MAX_RESOLUTION)
+            # Get new dimensions after resizing
             new_width, new_height = image.size
             
             # Core processing
@@ -1077,29 +1099,36 @@ def handle_upload():
             # Format results
             structured = format_output(image, text_data, object_data)
             
-            # Add metadata
+            # Add detailed metadata
             structured["metadata"].update({
                 "filename": file.filename,
-                "size": file_size,
+                "size": original_metadata["file_size"],
+                "size_mb": original_metadata["file_size_mb"],
                 "width": new_width,
                 "height": new_height,
-                "original_width": original_width,
-                "original_height": original_height,
-                "original_size": file_size,
-                "processed_size": new_width * new_height * 3  # Approximate size after processing
+                "original_width": original_metadata["width"],
+                "original_height": original_metadata["height"],
+                "format": original_metadata["format"],
+                "mode": original_metadata["mode"],
+                "resize_ratio": round(new_width / original_metadata["width"], 2),
+                "processed_size": new_width * new_height * 3  # Approximate size in bytes (RGB = 3 bytes per pixel)
             })
             
             return jsonify(structured)
             
         except Exception as e:
+            import traceback
             print(f"Image processing error: {str(e)}")
+            print(traceback.format_exc())
             return jsonify({
                 "error": "Image processing failed",
                 "detail": str(e)
             }), 500
             
     except Exception as e:
+        import traceback
         print(f"Upload error: {str(e)}")
+        print(traceback.format_exc())
         return jsonify({
             "error": "Upload failed",
             "detail": str(e)

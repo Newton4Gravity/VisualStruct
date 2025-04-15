@@ -1,0 +1,104 @@
+image_handler.py
+ – Core Image Processing Logic
+
+from PIL import Image
+import os
+
+def resize_image(input_path, output_path, max_size=2048):
+    """Resizes image while maintaining aspect ratio."""
+    with Image.open(input_path) as img:
+        img.thumbnail((max_size, max_size))
+        img.save(output_path)
+
+def is_supported_format(filepath):
+    return filepath.lower().endswith(('.png', '.jpg', '.jpeg', '.webp'))
+
+def get_image_metadata(image_path):
+    """Returns image properties like size and format."""
+    with Image.open(image_path) as img:
+        return {
+            "width": img.width,
+            "height": img.height,
+            "format": img.format,
+            "mode": img.mode
+        }
+
+
+
+
+
+4. 
+main.py
+ – Flask API for Image Upload + Metadata Return
+
+from flask import Flask, request, jsonify
+from image_handler import resize_image, get_image_metadata
+import os
+
+app = Flask(__name__)
+UPLOAD_FOLDER = "uploads"
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+@app.route('/upload', methods=['POST'])
+def upload():
+    file = request.files['image']
+    if not file:
+        return jsonify({"error": "No file uploaded"}), 400
+
+    filename = os.path.join(UPLOAD_FOLDER, file.filename)
+    file.save(filename)
+
+    resized_path = filename.replace(".", "_resized.")
+    resize_image(filename, resized_path)
+
+    metadata = get_image_metadata(resized_path)
+
+    return jsonify({
+        "message": "Image processed successfully",
+        "resized_image_path": resized_path,
+        "metadata": metadata
+    })
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)
+
+
+
+
+
+5. Run & Test
+
+
+
+In Replit Shell:
+
+python3 main.py
+
+Use any tool like Postman or curl:
+
+curl -X POST http://localhost:5000/upload \
+  -F "image=@your-image.jpg"
+
+
+
+
+
+6. Output
+
+
+You’ll receive JSON like:
+{
+  "message": "Image processed successfully",
+  "resized_image_path": "uploads/your-image_resized.jpg",
+  "metadata": {
+    "width": 1920,
+    "height": 1280,
+    "format": "JPEG",
+    "mode": "RGB"
+  }
+}
+
+
+
+
+
