@@ -159,6 +159,8 @@
             const loadingIndicator = document.getElementById('loading-indicator');
             const resultContainer = document.getElementById('result-container');
             const progressBar = document.querySelector('.progress-bar');
+            const processingStatus = document.getElementById('processing-status');
+            const estimatedTime = document.getElementById('estimated-time');
             
             // Handle drag and drop events
             ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
@@ -208,7 +210,7 @@
                 uploadFile(file);
             }
             
-            // Upload file with progress tracking
+            // Upload file with simplified progress tracking
             function uploadFile(file) {
                 // Check file size limit (30MB)
                 const MAX_SIZE_MB = 30;
@@ -223,112 +225,87 @@
                 resultContainer.style.display = 'none';
                 resultContainer.innerHTML = '';
                 loadingIndicator.style.display = 'block';
-                progressBar.style.width = '0%'; // Start at 0%
-                
-                // Get DOM elements for status updates
-                const processingStatus = document.getElementById('processing-status');
-                const estimatedTime = document.getElementById('estimated-time');
+                progressBar.style.width = '10%';
                 
                 // Set initial status
-                processingStatus.textContent = 'Uploading document...';
+                processingStatus.textContent = 'Preparing to analyze your image...';
                 
                 // Calculate estimated time based on file size
                 const baseTimePerMB = 0.5; // 0.5 seconds per MB as base estimate
-                const estimatedSeconds = Math.max(3, Math.ceil(fileSize * baseTimePerMB) + 2);
+                const estimatedSeconds = Math.max(5, Math.ceil(fileSize * baseTimePerMB) + 3);
                 estimatedTime.textContent = `Estimated time: ~${estimatedSeconds} seconds`;
                 
                 const formData = new FormData();
                 formData.append('file', file);
                 
-                // Create and configure XMLHttpRequest
-                const xhr = new XMLHttpRequest();
+                // Create and configure a simpler fetch request instead of XMLHttpRequest
+                // This helps avoid the common stalling issues with XMLHttpRequest
                 
-                // Track timing for better estimates
-                const startTime = Date.now();
-                let lastProgressUpdate = 0;
-                let uploadFinished = false;
-                
-                // Setup progress monitoring
-                xhr.upload.addEventListener('progress', function(e) {
-                    if (e.lengthComputable) {
-                        // Calculate progress as percentage (0-90% for upload phase only)
-                        const uploadPercent = Math.min(Math.round(e.loaded / e.total * 80), 80);
-                        progressBar.style.width = uploadPercent + '%';
+                // Show artificial progress to provide visual feedback even if we don't have real progress
+                let progressPercent = 10;
+                const progressInterval = setInterval(() => {
+                    // Update progress bar with simulated progress
+                    if (progressPercent < 90) {
+                        // Slow down progress as it gets closer to completion
+                        const increment = progressPercent < 30 ? 5 : 
+                                         progressPercent < 60 ? 3 : 
+                                         progressPercent < 80 ? 1 : 0.5;
                         
-                        // Update status text
-                        const elapsedSeconds = ((Date.now() - startTime) / 1000).toFixed(1);
+                        progressPercent += increment;
+                        progressBar.style.width = `${progressPercent}%`;
                         
-                        if (uploadPercent < 80) {
-                            processingStatus.textContent = `Uploading document... ${uploadPercent}%`;
-                            
-                            // Only update the time estimate every second to avoid flickering
-                            if (Date.now() - lastProgressUpdate > 1000) {
-                                // Recalculate remaining time based on current progress
-                                const totalEstimatedSeconds = (elapsedSeconds / uploadPercent) * 100;
-                                const remainingSeconds = Math.ceil(totalEstimatedSeconds - elapsedSeconds);
-                                estimatedTime.textContent = `Estimated time remaining: ~${remainingSeconds} seconds`;
-                                lastProgressUpdate = Date.now();
-                            }
-                        } else if (!uploadFinished) {
-                            uploadFinished = true;
-                            processingStatus.textContent = 'Processing document... analyzing content';
-                            progressBar.style.width = '90%';
+                        // Update status text based on progress
+                        if (progressPercent < 40) {
+                            processingStatus.textContent = `Uploading image... ${Math.round(progressPercent * 2)}%`;
+                        } else if (progressPercent < 70) {
+                            processingStatus.textContent = 'Processing image...';
+                            estimatedTime.textContent = 'Analyzing content...';
+                        } else {
+                            processingStatus.textContent = 'Finalizing results...';
                             estimatedTime.textContent = 'Almost done...';
                         }
                     }
-                });
+                }, 200);
                 
-                // Handle upload completion (separate from final completion)
-                xhr.upload.addEventListener('load', function() {
-                    uploadFinished = true;
-                    processingStatus.textContent = 'Processing on server... analyzing content';
-                    progressBar.style.width = '90%';
-                    estimatedTime.textContent = 'Almost done... finalizing results';
-                });
-                
-                // Handle potential errors
-                xhr.addEventListener('error', function() {
-                    loadingIndicator.style.display = 'none';
-                    showError('Network error occurred during upload. Please try again.');
-                });
-                
-                xhr.addEventListener('timeout', function() {
-                    loadingIndicator.style.display = 'none';
-                    showError('Upload timed out. Please try again with a smaller file or better connection.');
-                });
-                
-                // Set a reasonable timeout (30 seconds + 1s per MB for larger files)
-                xhr.timeout = 30000 + (fileSize * 1000);
-                
-                // Process the response
-                xhr.onreadystatechange = function() {
-                    if (xhr.readyState === 4) {
-                        loadingIndicator.style.display = 'none';
+                // Start the actual upload using fetch
+                fetch('/upload/', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => {
+                    // Clear the progress interval
+                    clearInterval(progressInterval);
+                    
+                    // Check if the request was successful
+                    if (response.ok || response.status === 207) {
+                        // Set progress to 100%
+                        progressBar.style.width = '100%';
+                        processingStatus.textContent = 'Analysis complete!';
                         
-                        if (xhr.status === 200 || xhr.status === 207) {
-                            // Show the results
-                            try {
-                                const response = JSON.parse(xhr.responseText);
-                                displayResults(response);
-                            } catch (e) {
-                                showError('Error parsing results. Please try again.');
-                                console.error('JSON parse error:', e);
-                            }
-                        } else {
-                            // Handle server errors or invalid responses
-                            try {
-                                const errorResponse = JSON.parse(xhr.responseText);
-                                showError(errorResponse.detail || errorResponse.error || 'Upload failed. Please try again.');
-                            } catch (e) {
-                                showError(`Server error (${xhr.status}). Please try again.`);
-                            }
-                        }
+                        // Parse the response as JSON
+                        return response.json();
+                    } else {
+                        throw new Error(`Server error: ${response.status}`);
                     }
-                };
-                
-                // Send the request
-                xhr.open('POST', '/upload/', true);
-                xhr.send(formData);
+                })
+                .then(data => {
+                    // Hide loading indicator
+                    loadingIndicator.style.display = 'none';
+                    
+                    // Display the results
+                    displayResults(data);
+                })
+                .catch(error => {
+                    // Clear the progress interval
+                    clearInterval(progressInterval);
+                    
+                    // Hide loading indicator
+                    loadingIndicator.style.display = 'none';
+                    
+                    // Show error message
+                    console.error('Upload error:', error);
+                    showError('Unable to process the image. Please try again or use a different image.');
+                });
             }
             
             // Display error message
