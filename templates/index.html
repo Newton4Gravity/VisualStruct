@@ -152,8 +152,290 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // Placeholder: Upload logic and result rendering go here
-        // Your original JavaScript is retained or imported separately if needed
+        document.addEventListener('DOMContentLoaded', () => {
+            const dropzone = document.getElementById('upload-dropzone');
+            const fileInput = document.getElementById('file-upload');
+            const loadingIndicator = document.getElementById('loading-indicator');
+            const resultContainer = document.getElementById('result-container');
+            const progressBar = document.querySelector('.progress-bar');
+            
+            // Handle drag and drop events
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, preventDefaults, false);
+            });
+            
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropzone.addEventListener(eventName, highlight, false);
+            });
+            
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, unhighlight, false);
+            });
+            
+            function highlight() {
+                dropzone.classList.add('highlight');
+            }
+            
+            function unhighlight() {
+                dropzone.classList.remove('highlight');
+            }
+            
+            // Handle file drop
+            dropzone.addEventListener('drop', handleDrop, false);
+            
+            function handleDrop(e) {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                handleFiles(files);
+            }
+            
+            // Handle file selection via the browse button
+            fileInput.addEventListener('change', function() {
+                handleFiles(this.files);
+            });
+            
+            // Process the files
+            function handleFiles(files) {
+                if (files.length === 0) return;
+                
+                const file = files[0]; // Only process the first file
+                uploadFile(file);
+            }
+            
+            // Upload file with progress tracking
+            function uploadFile(file) {
+                // Check file size limit (30MB)
+                const MAX_SIZE_MB = 30;
+                const fileSize = file.size / 1024 / 1024; // Convert to MB
+                
+                if (fileSize > MAX_SIZE_MB) {
+                    showError(`File size exceeds ${MAX_SIZE_MB}MB limit. Your file is ${fileSize.toFixed(2)}MB.`);
+                    return;
+                }
+                
+                // Reset UI
+                resultContainer.style.display = 'none';
+                resultContainer.innerHTML = '';
+                loadingIndicator.style.display = 'block';
+                progressBar.style.width = '10%'; // Start at 10%
+                
+                const formData = new FormData();
+                formData.append('file', file);
+                
+                // Create and configure XMLHttpRequest
+                const xhr = new XMLHttpRequest();
+                
+                // Setup progress monitoring
+                xhr.upload.addEventListener('progress', function(e) {
+                    if (e.lengthComputable) {
+                        let percent = Math.min(Math.round(e.loaded / e.total * 90) + 10, 100);
+                        progressBar.style.width = percent + '%';
+                    }
+                });
+                
+                // Handle potential errors
+                xhr.addEventListener('error', function() {
+                    loadingIndicator.style.display = 'none';
+                    showError('Network error occurred during upload. Please try again.');
+                });
+                
+                xhr.addEventListener('timeout', function() {
+                    loadingIndicator.style.display = 'none';
+                    showError('Upload timed out. Please try again with a smaller file or better connection.');
+                });
+                
+                // Set a reasonable timeout (30 seconds)
+                xhr.timeout = 30000;
+                
+                // Process the response
+                xhr.onreadystatechange = function() {
+                    if (xhr.readyState === 4) {
+                        loadingIndicator.style.display = 'none';
+                        
+                        if (xhr.status === 200 || xhr.status === 207) {
+                            // Show the results
+                            try {
+                                const response = JSON.parse(xhr.responseText);
+                                displayResults(response);
+                            } catch (e) {
+                                showError('Error parsing results. Please try again.');
+                                console.error('JSON parse error:', e);
+                            }
+                        } else {
+                            // Handle server errors or invalid responses
+                            try {
+                                const errorResponse = JSON.parse(xhr.responseText);
+                                showError(errorResponse.detail || errorResponse.error || 'Upload failed. Please try again.');
+                            } catch (e) {
+                                showError(`Server error (${xhr.status}). Please try again.`);
+                            }
+                        }
+                    }
+                };
+                
+                // Send the request
+                xhr.open('POST', '/upload/', true);
+                xhr.send(formData);
+            }
+            
+            // Display error message
+            function showError(message) {
+                resultContainer.style.display = 'block';
+                resultContainer.innerHTML = `
+                    <div class="alert alert-danger">
+                        <h5 class="alert-heading">Error</h5>
+                        <p>${message}</p>
+                    </div>
+                `;
+            }
+            
+            // Display results
+            function displayResults(data) {
+                resultContainer.style.display = 'block';
+                
+                // Check if we're in fallback mode
+                const isFallback = data.fallback !== undefined;
+                
+                let resultHTML = '';
+                
+                // Handle fallback display
+                if (isFallback) {
+                    resultHTML += `
+                        <div class="alert alert-warning">
+                            <h5 class="alert-heading">Limited Analysis</h5>
+                            <p>${data.fallback.user_friendly_summary}</p>
+                            <hr>
+                            <p class="mb-0">Reason: ${data.fallback.reason}</p>
+                        </div>
+                    `;
+                }
+                
+                // Add metadata section
+                resultHTML += `
+                    <div class="card mb-4">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0">File Information</h5>
+                            ${isFallback ? '<span class="badge bg-warning text-dark">Fallback Mode</span>' : ''}
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <p><strong>Filename:</strong> ${data.metadata.filename}</p>
+                                    <p><strong>Format:</strong> ${data.metadata.format}</p>
+                                    <p><strong>Size:</strong> ${(data.metadata.size_mb || 0).toFixed(2)} MB</p>
+                                </div>
+                                <div class="col-md-6">
+                                    <p><strong>Dimensions:</strong> ${data.metadata.width}×${data.metadata.height} px</p>
+                                    <p><strong>Original Dimensions:</strong> ${data.metadata.original_width}×${data.metadata.original_height} px</p>
+                                    <p><strong>Processing Time:</strong> ${data.metadata.processing_time ? data.metadata.processing_time.total.toFixed(2) + 's' : 'N/A'}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                // Add text content section if available
+                if (data.text_content && data.text_content.detected_text && data.text_content.detected_text.length > 0) {
+                    resultHTML += `
+                        <div class="card mb-4">
+                            <div class="card-header">
+                                <h5 class="mb-0">Extracted Text</h5>
+                            </div>
+                            <div class="card-body">
+                                <p><strong>Word Count:</strong> ${data.text_content.word_count || 0}</p>
+                                <div class="border p-3 bg-dark overflow-auto" style="max-height: 300px;">
+                                    <pre class="mb-0">${data.text_content.content || ''}</pre>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else if (!isFallback) {
+                    resultHTML += `
+                        <div class="card mb-4">
+                            <div class="card-header">
+                                <h5 class="mb-0">Extracted Text</h5>
+                            </div>
+                            <div class="card-body">
+                                <p class="text-muted">No text detected in this image.</p>
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                // Add visual content section if available
+                if (data.visual_content && (data.visual_content.count > 0 || data.visual_content.items)) {
+                    const items = data.visual_content.items || [];
+                    resultHTML += `
+                        <div class="card mb-4">
+                            <div class="card-header">
+                                <h5 class="mb-0">Detected Objects</h5>
+                            </div>
+                            <div class="card-body">
+                                <p><strong>Object Count:</strong> ${data.visual_content.count || items.length || 0}</p>
+                                <p><strong>Image Type:</strong> ${data.visual_content.image_type || 'Unknown'}</p>
+                                ${items.length > 0 ? `
+                                <div class="table-responsive">
+                                    <table class="table table-sm">
+                                        <thead>
+                                            <tr>
+                                                <th>Object</th>
+                                                <th>Confidence</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            ${items.map(item => `
+                                                <tr>
+                                                    <td>${item.label}</td>
+                                                    <td>${(item.confidence * 100).toFixed(1)}%</td>
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                } else if (data.visual_content && data.visual_content.error) {
+                    resultHTML += `
+                        <div class="card mb-4">
+                            <div class="card-header">
+                                <h5 class="mb-0">Visual Analysis</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="alert alert-warning">
+                                    <p class="mb-0">Object detection encountered an error: ${data.visual_content.error}</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                // Add suggested fallback prompt if available
+                if (isFallback && data.fallback.suggested_prompt) {
+                    resultHTML += `
+                        <div class="card mb-4 border-warning">
+                            <div class="card-header bg-warning text-dark">
+                                <h5 class="mb-0">Suggested Prompt</h5>
+                            </div>
+                            <div class="card-body">
+                                <p>Unable to extract meaningful content from this image. You might want to try describing it with this prompt:</p>
+                                <div class="border p-3 mb-3 bg-dark">
+                                    <pre class="mb-0">${data.fallback.suggested_prompt}</pre>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                resultContainer.innerHTML = resultHTML;
+            }
+        });
     </script>
 </body>
 </html>
