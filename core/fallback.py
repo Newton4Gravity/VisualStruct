@@ -89,7 +89,16 @@ def should_use_fallback(text_data, object_data):
     Returns:
         bool: True if fallback should be used
     """
+    # Check for errors in object detection
+    object_error = "error" in object_data
+    
+    # Check for empty text extraction
     no_text = not text_data.get("detected_text", []) 
+    
+    # Check for empty object detection
     no_objects = object_data.get("count", 0) == 0
     
-    return no_text and no_objects
+    # Use fallback if either:
+    # 1. Both text and object detection failed
+    # 2. There was an error in object detection and no text found
+    return (no_text and no_objects) or (object_error and no_text)

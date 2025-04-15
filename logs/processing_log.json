@@ -285,5 +285,80 @@
     "error": "Invalid image file: cannot identify image file 'temp/uploads/fake_7f97e9e3-fc65-401d-8dd2-38d27641e96e.jpg'",
     "filename": "fake.jpg",
     "fallback_used": true
+  },
+  {
+    "timestamp": 1744721667.03631,
+    "type": "upload_started"
+  },
+  {
+    "timestamp": "2025-04-15T12:54:27.045072",
+    "type": "processing_step",
+    "step": "file_saved",
+    "image_path": "temp/uploads/hubble_44c1993c-5b00-47e3-ac44-94e8c766cf66.jpg",
+    "metadata": {
+      "filename": "hubble.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 527940
+    }
+  },
+  {
+    "timestamp": "2025-04-15T12:54:27.059749",
+    "type": "processing_step",
+    "step": "metadata_extracted",
+    "image_path": "temp/uploads/hubble_44c1993c-5b00-47e3-ac44-94e8c766cf66.jpg",
+    "metadata": {
+      "width": 1000,
+      "height": 872,
+      "format": "JPEG",
+      "mode": "RGB",
+      "file_size": 527940,
+      "file_size_mb": 0.5
+    }
+  },
+  {
+    "timestamp": "2025-04-15T12:54:27.110960",
+    "type": "processing_step",
+    "step": "image_resized",
+    "image_path": "logs/debug_images/debug_hubble_44c1993c-5b00-47e3-ac44-94e8c766cf66.jpg",
+    "metadata": {
+      "original_width": 1000,
+      "original_height": 872,
+      "new_width": 1000,
+      "new_height": 872,
+      "resize_ratio": 1.0,
+      "processing_time": "0.01s"
+    }
+  },
+  {
+    "timestamp": "2025-04-15T12:54:27.821488",
+    "type": "processing_step",
+    "step": "ocr_completed",
+    "metadata": {
+      "word_count": 0,
+      "character_count": 0,
+      "processing_time": 0.7
+    }
+  },
+  {
+    "timestamp": "2025-04-15T12:54:27.863135",
+    "type": "processing_step",
+    "step": "object_detection_completed",
+    "metadata": {
+      "object_count": 0,
+      "image_type": "unknown",
+      "processing_time": 0.04
+    }
+  },
+  {
+    "timestamp": "2025-04-15T12:54:27.864275",
+    "type": "fallback_triggered",
+    "reason": "No text or objects detected",
+    "filename": "hubble.jpg"
+  },
+  {
+    "timestamp": "2025-04-15T12:54:27.866586",
+    "type": "processing_completed",
+    "image_type": "unknown",
+    "processing_time": 0.76
   }
 ]

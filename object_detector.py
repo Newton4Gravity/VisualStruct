@@ -64,7 +64,11 @@ def detect_objects(image_path_or_object):
         net.setInput(blob)
         
         # Run forward pass to get output of the output layers
-        detections = net.forward()
+        try:
+            detections = net.forward()
+        except Exception as fwd_error:
+            logging.error(f"Error during network forward pass: {str(fwd_error)}")
+            return detect_objects_fallback(image_path_or_object)
         
         # Initialize lists to store detection results
         labels = []
