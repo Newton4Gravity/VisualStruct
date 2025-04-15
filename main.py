@@ -7,12 +7,21 @@ import traceback
 import time
 import shutil
 import uuid
+import sys
+import os
 from core.logger import log_event, log_processing_step, log_error
 from PIL import Image, ImageOps
 import asyncio
 from werkzeug.utils import secure_filename
 from core.fallback import generate_fallback_output, should_use_fallback
 from image_handler import resize_image, get_image_metadata, validate_image, save_debug_image
+
+# Configure proper buffering for handling large file uploads
+# This helps prevent worker crashes during large uploads
+if 'gunicorn' in sys.modules:
+    logging.info("Running under Gunicorn - configuring for large uploads...")
+    os.environ['PYTHONUNBUFFERED'] = '1'  # Disable output buffering
+    os.environ.setdefault('GUNICORN_BUFFER_SIZE', '65536')  # Larger buffer size
 
 # Set up logging
 logging.basicConfig(
@@ -27,145 +36,37 @@ logging.basicConfig(
 from api.routes import MAX_RESOLUTION, MAX_SIZE_MB, format_output
 
 # Import our enhanced modules for OCR and object detection
-# Use the existing modules for compatibility
-from api.routes import extract_text as api_extract_text, detect_objects as api_detect_objects
-
-# Import our new modules, we'll use these as fallbacks or enhancements
 try:
     from ocr_engine import extract_text as ocr_extract_text
-    from object_detector import detect_objects as detector_detect_objects, detect_objects_fallback
-    
+    from object_detector import detect_objects as detector_detect_objects
+
     # Use enhanced modules when available
     extract_text = ocr_extract_text
     detect_objects = detector_detect_objects
     logging.info("Using enhanced OCR and object detection modules")
 except ImportError:
     # Fall back to original modules
-    extract_text = api_extract_text
-    detect_objects = api_detect_objects
+    from api.routes import extract_text, detect_objects
     logging.warning("Using original OCR and object detection modules (enhanced modules not available)")
 
 app = Flask(__name__)
 # Set maximum file size to 20MB with better error handling
 app.config['MAX_CONTENT_LENGTH'] = 20 * 1024 * 1024
 
-# Ensure upload directories exist
-UPLOAD_FOLDER = "uploads"
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+# Configure Flask for larger file uploads
+app.config['MAX_CONTENT_LENGTH'] = 20 * 1024 * 1024  # 20MB
+app.config['UPLOAD_FOLDER'] = 'uploads'
+app.config['TEMP_FOLDER'] = 'temp/uploads'
+app.config['DEBUG_FOLDER'] = 'logs/debug_images'
 
-# Add error handler for large files
-from werkzeug.exceptions import RequestEntityTooLarge
-
-@app.errorhandler(RequestEntityTooLarge)
-def handle_large_file(e):
-    log_error("File too large", "handle_large_file")
-    return jsonify({"error": "File too large - exceeds 20MB limit"}), 413
-
-@app.route('/test-image')
-def test_image():
-    """Process a test image to demonstrate the functionality"""
-    try:
-        # Use a sample image from our test directory
-        sample_path = 'test/images/hubble.jpg'
-        
-        # If the test directory doesn't exist, create it
-        if not os.path.exists('test/images'):
-            os.makedirs('test/images', exist_ok=True)
-            
-            # Create a simple test image if none exists
-            if not os.path.exists(sample_path):
-                from PIL import Image, ImageDraw
-                # Create a blank image with some simple content
-                img = Image.new('RGB', (640, 480), color=(73, 109, 137))
-                d = ImageDraw.Draw(img)
-                d.rectangle(((100, 100), (540, 380)), outline=(255, 255, 255), width=5)
-                d.text((320, 240), "Test Image", fill=(255, 255, 255))
-                img.save(sample_path)
-        
-        # Process the image using our existing pipeline
-        with open(sample_path, 'rb') as f:
-            # Create a temporary file
-            temp_dir = 'temp/uploads'
-            os.makedirs(temp_dir, exist_ok=True)
-            unique_id = str(uuid.uuid4())
-            filename_parts = os.path.splitext(os.path.basename(sample_path))
-            temp_path = os.path.join(temp_dir, f"{filename_parts[0]}_{unique_id}{filename_parts[1]}")
-            
-            # Save the file
-            with open(temp_path, 'wb') as temp_file:
-                temp_file.write(f.read())
-            
-            # Get original metadata
-            original_metadata = get_image_metadata(temp_path)
-            
-            # Process the image
-            debug_path = os.path.join('logs', 'debug_images', f"debug_{filename_parts[0]}_{unique_id}{filename_parts[1]}")
-            
-            # Resize the image
-            image = resize_image(temp_path, output_path=None, max_size=MAX_RESOLUTION[0])
-            
-            # Get new dimensions
-            new_width, new_height = image.size
-            
-            # Save a debug version
-            resize_metadata = {
-                "original_width": original_metadata["width"],
-                "original_height": original_metadata["height"],
-                "new_width": new_width,
-                "new_height": new_height,
-                "resize_ratio": round(new_width / original_metadata["width"], 2)
-            }
-            save_debug_image(image, debug_path, label=f"Resized: {new_width}x{new_height}", metadata=resize_metadata)
-            
-            # Process the image (OCR and object detection)
-            text_data = extract_text(image)
-            object_data = detect_objects(image)
-            
-            # Check for fallback
-            if should_use_fallback(text_data, object_data):
-                logging.warning(f"Fallback mode triggered for test image - No text or objects detected")
-            
-            # Format the results
-            structured = format_output(image, text_data, object_data, filename=os.path.basename(sample_path))
-            
-            # Add metadata
-            structured["metadata"].update({
-                "filename": os.path.basename(sample_path),
-                "size": original_metadata["file_size"],
-                "size_mb": original_metadata["file_size_mb"],
-                "width": new_width,
-                "height": new_height,
-                "original_width": original_metadata["width"],
-                "original_height": original_metadata["height"],
-                "format": original_metadata["format"],
-                "mode": original_metadata["mode"],
-                "resize_ratio": round(new_width / original_metadata["width"], 2),
-                "processed_size": new_width * new_height * 3,
-                "debug_image": debug_path,
-                "processing_time": {
-                    "resize": 0.01,
-                    "ocr": 0.5,
-                    "object_detection": 0.5,
-                    "total": 1.0
-                }
-            })
-            
-            # Clean up the temp file
-            if os.path.exists(temp_path):
-                os.remove(temp_path)
-            
-            return jsonify(structured)
-    except Exception as e:
-        logging.error(f"Error in test image processing: {str(e)}")
-        return jsonify({
-            "error": "Test image processing failed",
-            "detail": str(e)
-        }), 500
+# Create necessary directories
+os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+os.makedirs(app.config['TEMP_FOLDER'], exist_ok=True)
+os.makedirs(app.config['DEBUG_FOLDER'], exist_ok=True)
 
 @app.route('/')
 def index():
-    return '''
-    <!DOCTYPE html>
+    return render_template_string('''<!DOCTYPE html>
     <html lang="en">
     <head>
         <meta charset="UTF-8">
@@ -1298,323 +1199,89 @@ def index():
         </script>
     </body>
     </html>
-    '''
+    ''')
 
 @app.route('/upload/', methods=['POST'])
 def handle_upload():
-    """Handle file upload and processing for image analysis with improved progress tracking and worker protection"""
+    """Handle file upload and processing for image analysis with improved progress tracking"""
     from image_handler import validate_image, resize_image, get_image_metadata, save_debug_image
-    
+
     temp_path = None
     debug_path = None
-    start_time = time.time()
-    
+
     try:
         # Log the start of processing
-        log_event("upload_started", {"timestamp": start_time})
-        
+        log_event("upload_started", {"timestamp": time.time()})
+
         # Basic request validation
         if 'file' not in request.files:
             log_error("No file part in the request", "handle_upload")
             return jsonify({"error": "No file part"}), 400
-            
+
         file = request.files['file']
-        
+
         if file.filename == '':
             log_error("No file selected", "handle_upload")
             return jsonify({"error": "No file selected"}), 400
-            
+
         # File type validation
         file_type = file.content_type
         if not file_type.startswith('image/'):
             log_error("Invalid file type submitted", "handle_upload", 
                       f"Expected image/*, received {file_type}")
             return jsonify({"error": "Please upload an image file"}), 400
-        
-        # Create necessary directories if they don't exist
+
+        # Create temp directories
         temp_dir = os.path.join('temp', 'uploads')
         debug_dir = os.path.join('logs', 'debug_images')
         os.makedirs(temp_dir, exist_ok=True)
         os.makedirs(debug_dir, exist_ok=True)
-        os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-        
-        # Generate a unique filename to avoid conflicts
+
+        # Save to temporary file
         unique_id = str(uuid.uuid4())
         secure_name = secure_filename(file.filename)
         filename_parts = os.path.splitext(secure_name)
-        
-        # Save file to temporary location for processing
-        try:
-            temp_path = os.path.join(temp_dir, f"{filename_parts[0]}_{unique_id}{filename_parts[1]}")
-            file.save(temp_path)
-            logging.info(f"File saved to {temp_path}")
-        except Exception as save_error:
-            log_error(f"Failed to save file: {str(save_error)}", "handle_upload")
-            return jsonify({"error": "Failed to save uploaded file"}), 500
-        
-        # Log the file was saved successfully
-        log_processing_step("file_saved", temp_path, {
-            "filename": file.filename,
-            "content_type": file_type,
-            "size_bytes": os.path.getsize(temp_path)
-        })
-        
+        temp_path = os.path.join(temp_dir, f"{filename_parts[0]}_{unique_id}{filename_parts[1]}")
+        file.save(temp_path)
+
+        # Get original metadata
+        original_metadata = get_image_metadata(temp_path)
+
         # Validate the image
         is_valid, error_message = validate_image(temp_path, MAX_SIZE_MB)
         if not is_valid:
-            log_error(f"Invalid image: {error_message}", "validate_image")
-            
-            # For completely invalid files, we should still try to use the fallback
-            if error_message and "Invalid image file" in str(error_message):
-                logging.warning(f"Invalid image detected, trying fallback mechanism: {error_message}")
-                
-                try:
-                    # Create a minimal base response
-                    base_response = {
-                        "metadata": {
-                            "filename": file.filename,
-                            "format": "unknown",
-                            "mode": "unknown",
-                            "width": 0,
-                            "height": 0,
-                        },
-                        "text_content": {"detected_text": []},
-                        "visual_content": {"count": 0, "detected_objects": [], 
-                                         "error": f"Invalid image: {error_message}"}
-                    }
-                    
-                    # Generate fallback data
-                    fallback_data = generate_fallback_output(base_response)
-                    if fallback_data:
-                        # Create a response with the fallback data
-                        response = base_response.copy()
-                        response["fallback"] = fallback_data
-                        response["summary"] = {
-                            "description": "Invalid file with fallback",
-                            "fallback_mode": True,
-                            "error": error_message,
-                            "word_count": 0,
-                            "object_count": 0,
-                            "fallback_reason": "Invalid image file" 
-                        }
-                        
-                        log_event("invalid_image_with_fallback", {
-                            "error": error_message,
-                            "filename": file.filename,
-                            "fallback_used": True
-                        })
-                        
-                        # Return the fallback response with a 207 status (partial success)
-                        return jsonify(response), 207
-                except Exception as fallback_error:
-                    logging.error(f"Failed to generate fallback for invalid image: {str(fallback_error)}")
-            
-            # If fallback fails or we don't want to use fallback for this case, return normal error
-            return jsonify({
-                "error": "Invalid image",
-                "detail": error_message
-            }), 400
-        
-        # Get original metadata before processing
-        original_metadata = get_image_metadata(temp_path)
-        log_processing_step("metadata_extracted", temp_path, original_metadata)
-        
-        # Image processing
-        try:
-            # Create debug path for the resized image
-            debug_path = os.path.join('logs', 'debug_images', f"debug_{filename_parts[0]}_{unique_id}{filename_parts[1]}")
-            
-            # Use our image handler module to resize the image and get the resized image
-            # We need to pass None as output_path to get the image object back
-            start_time = time.time()
-            image = resize_image(temp_path, output_path=None, max_size=MAX_RESOLUTION[0])
-            resize_time = time.time() - start_time
-            
-            if image is None:
-                log_error("Failed to resize image", "resize_image")
-                return jsonify({
-                    "error": "Image processing failed",
-                    "detail": "Failed to resize image"
-                }), 500
-                
-            # Get new dimensions after resizing
-            new_width, new_height = image.size
-            
-            # Save a debug version of the image
-            resize_metadata = {
-                "original_width": original_metadata["width"],
-                "original_height": original_metadata["height"],
-                "new_width": new_width,
-                "new_height": new_height,
-                "resize_ratio": round(new_width / original_metadata["width"], 2),
-                "processing_time": f"{resize_time:.2f}s"
-            }
-            save_debug_image(image, debug_path, label=f"Resized: {new_width}x{new_height}", metadata=resize_metadata)
-            
-            log_processing_step("image_resized", debug_path, resize_metadata)
-            
-            # Core processing - OCR (text extraction)
-            start_time = time.time()
-            text_data = extract_text(image)
-            ocr_time = time.time() - start_time
-            log_processing_step("ocr_completed", None, {
-                "word_count": text_data.get("word_count", 0),
-                "character_count": text_data.get("character_count", 0),
-                "processing_time": round(ocr_time, 2)
-            })
-            
-            # Core processing - Object detection
-            start_time = time.time()
-            object_data = detect_objects(image)
-            obj_time = time.time() - start_time
-            log_processing_step("object_detection_completed", None, {
-                "object_count": object_data.get("count", 0),
-                "image_type": object_data.get("image_type", "unknown"),
-                "processing_time": round(obj_time, 2)
-            })
-            
-            # Check if we need to enable fallback mode
-            if should_use_fallback(text_data, object_data):
-                log_event("fallback_triggered", {
-                    "reason": "No text or objects detected",
-                    "filename": file.filename
-                })
-                logging.warning(f"Fallback mode triggered for {file.filename} - No text or objects detected")
-            
-            # Format results with proper filename
-            structured = format_output(image, text_data, object_data, filename=file.filename)
-            
-            # Add detailed metadata
-            structured["metadata"].update({
-                "filename": file.filename,
-                "size": original_metadata["file_size"],
-                "size_mb": original_metadata["file_size_mb"],
-                "width": new_width,
-                "height": new_height,
-                "original_width": original_metadata["width"],
-                "original_height": original_metadata["height"],
-                "format": original_metadata["format"],
-                "mode": original_metadata["mode"],
-                "resize_ratio": round(new_width / original_metadata["width"], 2),
-                "processed_size": new_width * new_height * 3,  # Approximate size in bytes (RGB = 3 bytes per pixel)
-                "debug_image": debug_path,
-                "processing_time": {
-                    "resize": round(resize_time, 2),
-                    "ocr": round(ocr_time, 2),
-                    "object_detection": round(obj_time, 2),
-                    "total": round(resize_time + ocr_time + obj_time, 2)
-                }
-            })
-            
-            # Log successful processing
-            log_event("processing_completed", {
-                "image_type": object_data.get("image_type", "unknown"),
-                "processing_time": round(resize_time + ocr_time + obj_time, 2)
-            })
-            
-            return jsonify(structured)
-            
-        except Exception as e:
-            error_details = {
-                "error": str(e),
-                "traceback": traceback.format_exc()
-            }
-            log_error("Image processing error", "image_processing", e)
-            
-            # Variable to track whether the image was successfully processed
-            image_available = 'image' in locals() and image is not None
-            
-            # Save a debug image of the error if possible
-            if image_available and debug_path:
-                try:
-                    save_debug_image(image, debug_path.replace(".jpg", "_error.jpg"), 
-                                     label=f"Error: {str(e)[:50]}...", 
-                                     metadata={"error": str(e)})
-                except Exception as debug_error:
-                    logging.warning(f"Failed to save debug image: {str(debug_error)}")
-            
-            # Try to generate a fallback response instead of a plain error
-            try:
-                # Get metadata either from the processed image or original file
-                meta = {}
-                
-                if image_available:
-                    # Image was loaded but processing failed
-                    meta = {
-                        "filename": file.filename,
-                        "format": getattr(image, "format", "unknown"),
-                        "mode": getattr(image, "mode", "unknown"),
-                        "width": getattr(image, "width", 0),
-                        "height": getattr(image, "height", 0),
-                        "original_width": original_metadata.get("width", 0) if 'original_metadata' in locals() else 0,
-                        "original_height": original_metadata.get("height", 0) if 'original_metadata' in locals() else 0,
-                        "resize_ratio": round(getattr(image, "width", 0) / original_metadata.get("width", 1), 2) if 'original_metadata' in locals() else 1.0
-                    }
-                else:
-                    # Failed earlier, use whatever metadata we have
-                    meta = {
-                        "filename": file.filename,
-                        "format": original_metadata.get("format", "unknown") if 'original_metadata' in locals() else "unknown",
-                        "mode": original_metadata.get("mode", "unknown") if 'original_metadata' in locals() else "unknown",
-                        "width": original_metadata.get("width", 0) if 'original_metadata' in locals() else 0,
-                        "height": original_metadata.get("height", 0) if 'original_metadata' in locals() else 0,
-                    }
-                
-                # Create a minimal base response
-                base_response = {
-                    "metadata": meta,
-                    "text_content": {"detected_text": []},
-                    "visual_content": {"count": 0, "detected_objects": [], 
-                                     "error": f"Processing error: {str(e)}"}
-                }
-                
-                # Generate fallback data
-                fallback_data = generate_fallback_output(base_response)
-                if fallback_data:
-                    # Create a response with the fallback data
-                    response = base_response.copy()
-                    response["fallback"] = fallback_data
-                    response["summary"] = {
-                        "description": "Error with fallback - " + fallback_data["reason"],
-                        "fallback_mode": True,
-                        "error": str(e),
-                        "word_count": 0,
-                        "object_count": 0
-                    }
-                    
-                    log_event("error_with_fallback", {
-                        "error": str(e),
-                        "filename": file.filename,
-                        "fallback_used": True
-                    })
-                    
-                    # Return the fallback response with a 207 status (partial success)
-                    return jsonify(response), 207
-            except Exception as fallback_error:
-                log_error("Fallback generation failed", "fallback_mechanism", fallback_error)
-                
-            # If fallback fails, return the original error
-            return jsonify({
-                "error": "Image processing failed",
-                "detail": str(e)
-            }), 500
-            
+            return jsonify({"error": "Invalid image", "detail": error_message}), 400
+
+        # Process the image
+        debug_path = os.path.join(debug_dir, f"debug_{filename_parts[0]}_{unique_id}{filename_parts[1]}")
+        image = resize_image(temp_path, output_path=None, max_size=MAX_RESOLUTION[0])
+
+        if image is None:
+            return jsonify({"error": "Failed to process image"}), 500
+
+        # Extract text and detect objects
+        text_data = extract_text(image)
+        object_data = detect_objects(image)
+
+        # Format results
+        structured = format_output(image, text_data, object_data, filename=file.filename)
+
+        return jsonify(structured)
+
     except Exception as e:
-        error_details = {
-            "error": str(e),
-            "traceback": traceback.format_exc()
-        }
         log_error("Upload error", "handle_upload", e)
         return jsonify({
             "error": "Upload failed",
             "detail": str(e)
         }), 500
-        
+
     finally:
-        # Clean up temp file but keep debug images
+        # Clean up temp file
         if temp_path and os.path.exists(temp_path):
             try:
                 os.remove(temp_path)
-                logging.debug(f"Removed temporary file: {temp_path}")
             except Exception as e:
-                log_error(f"Failed to remove temp file", "cleanup", e)
+                log_error("Failed to remove temp file", "cleanup", e)
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000)
