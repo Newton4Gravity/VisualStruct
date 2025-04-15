@@ -588,13 +588,6 @@ def index():
             const resultsContainer = document.getElementById('results-container');
             
             // Define resetUI function at the beginning so it's available throughout the script
-            function resetUI() {
-                resultsContainer.style.display = 'none';
-                uploadZone.style.display = 'block';
-                fileInput.value = '';
-                analyzeBtn.disabled = true;
-                selectedFile.style.display = 'none';
-            }
             const progressBar = document.getElementById('progressBar');
             const processingStage = document.getElementById('processingStage');
             const stepsProgress = document.getElementById('stepsProgress');
@@ -608,6 +601,35 @@ def index():
             
             // Currently selected file
             let currentFile = null;
+            
+            // Helper functions that need to be defined before they're used
+            
+            // Function to reset UI to initial state
+            function resetUI() {
+                resultsContainer.style.display = 'none';
+                uploadZone.style.display = 'block';
+                fileInput.value = '';
+                currentFile = null;
+                analyzeBtn.disabled = true;
+                selectedFile.style.display = 'none';
+            }
+            
+            // Helper to capitalize first letter
+            function capitalize(s) {
+                if (typeof s !== 'string') return '';
+                return s.charAt(0).toUpperCase() + s.slice(1);
+            }
+            
+            // Function to format text content
+            function formatTextContent(text) {
+                if (!text) return '<p><em>No text detected</em></p>';
+                // Handle text as a string
+                if (typeof text === 'string') {
+                    return text.split('\n').map(line => `<p>${line}</p>`).join('');
+                }
+                // If it's not a string, just return a placeholder
+                return '<p><em>Content available in structured format</em></p>';
+            }
             
             // Event Listeners
             fileInput.addEventListener('change', handleFileSelect);
