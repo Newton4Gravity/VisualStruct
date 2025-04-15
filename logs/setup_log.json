@@ -211,46 +211,6 @@
     {
       "timestamp": "2025-04-14T16:51:42.219879Z",
       "event": "Image uploaded and processed successfully as scene"
-    },
-    {
-      "timestamp": "2025-04-14T23:44:02.694997Z",
-      "event": "CoreML text extraction not implemented, using standard OCR"
-    },
-    {
-      "timestamp": "2025-04-14T23:44:04.550532Z",
-      "event": "OCR completed with 0 text regions detected"
-    },
-    {
-      "timestamp": "2025-04-14T23:44:04.551641Z",
-      "event": "Creating new CoreML model: image_classifier"
-    },
-    {
-      "timestamp": "2025-04-14T23:44:04.552341Z",
-      "event": "Error creating CoreML model: Dimensions must be ints, not ((1, 224, 224, 3),)"
-    },
-    {
-      "timestamp": "2025-04-14T23:44:04.553560Z",
-      "event": "Failed to load CoreML classifier, falling back to OpenCV"
-    },
-    {
-      "timestamp": "2025-04-14T23:44:04.628016Z",
-      "event": "Image classified as scene with confidence 0.70"
-    },
-    {
-      "timestamp": "2025-04-14T23:44:04.630331Z",
-      "event": "Creating new CoreML model: object_detector"
-    },
-    {
-      "timestamp": "2025-04-14T23:44:04.631228Z",
-      "event": "Error creating CoreML model: Dimensions must be ints, not ((1, 416, 416, 3),)"
-    },
-    {
-      "timestamp": "2025-04-14T23:44:04.632552Z",
-      "event": "Failed to load CoreML object detector, falling back to OpenCV"
-    },
-    {
-      "timestamp": "2025-04-14T23:44:04.634218Z",
-      "event": "Object detection completed with 0 objects found"
     }
   ],
   "status": "running"

@@ -4,16 +4,9 @@ import os
 import tempfile
 import json
 import re
-import logging
 from datetime import datetime
 import pytesseract
 from PIL import Image
-from core.coreml_processor import extract_text_with_coreml
-
-# Configure logging
-logging.basicConfig(level=logging.INFO, 
-                  format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-logger = logging.getLogger('ocr')
 
 def log_event(event: str):
     """
@@ -117,7 +110,7 @@ def filter_ui_text(text_blocks):
 
 def perform_ocr(image_path, is_screenshot=False):
     """
-    Perform OCR on an image using CoreML (when available) or pytesseract
+    Perform OCR on an image using pytesseract
     
     Args:
         image_path (str): Path to the image file
@@ -127,28 +120,6 @@ def perform_ocr(image_path, is_screenshot=False):
         dict: OCR results with text and positions
     """
     try:
-        # First try using CoreML for OCR
-        logger.info(f"Attempting CoreML OCR for: {image_path}")
-        coreml_result = extract_text_with_coreml(image_path)
-        
-        if coreml_result and not coreml_result.get("error"):
-            log_event(f"Used CoreML for text extraction")
-            
-            # If this is a screenshot, filter out UI text
-            detected_text = coreml_result.get("detected_text", [])
-            if is_screenshot and detected_text:
-                log_event("Filtering UI text from screenshot")
-                detected_text = filter_ui_text(detected_text)
-                
-            return {
-                "detected_text": detected_text,
-                "text_summary": coreml_result.get("text_summary", ""),
-                "is_filtered": is_screenshot
-            }
-        
-        # Fall back to pytesseract-based OCR if CoreML fails
-        logger.info(f"Falling back to pytesseract OCR for: {image_path}")
-        
         # Load image with OpenCV for preprocessing
         image = cv2.imread(image_path)
         if image is None:

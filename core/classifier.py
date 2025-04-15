@@ -4,13 +4,6 @@ from PIL import Image
 import json
 from datetime import datetime
 import os
-import logging
-from core.coreml_processor import classify_image_with_coreml
-
-# Configure logging
-logging.basicConfig(level=logging.INFO, 
-                   format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-logger = logging.getLogger('classifier')
 
 def log_event(event: str):
     """
@@ -43,17 +36,6 @@ def classify_image(image_path):
         dict: Classification results with image type and confidence
     """
     try:
-        # First, try to use CoreML for classification
-        logger.info(f"Attempting CoreML classification for: {image_path}")
-        coreml_result = classify_image_with_coreml(image_path)
-        
-        if coreml_result:
-            log_event(f"Used CoreML to classify image as {coreml_result['image_type']}")
-            return coreml_result
-            
-        # Fall back to OpenCV-based classification if CoreML fails
-        logger.info(f"Falling back to OpenCV classification for: {image_path}")
-        
         # Load image
         image = cv2.imread(image_path)
         if image is None:
@@ -118,9 +100,8 @@ def classify_image(image_path):
         # Document: Has many text regions, possibly horizontal lines, few or no faces
         # Scene: Has neither clear document structure nor portrait characteristics
         
-        # IMPROVED PORTRAIT DETECTION - prioritize finding faces
-        if face_count > 0:
-            # Calculate total face area
+        if face_count > 0 and face_count <= 3:
+            # Check if face is dominant in the image (occupies significant area)
             face_area_total = 0
             for (x, y, w, h) in faces:
                 face_area = w * h
@@ -128,28 +109,20 @@ def classify_image(image_path):
             
             face_ratio = face_area_total / (width * height)
             
-            # More generous threshold for portrait detection
-            # Changed from 0.05 to 0.01 to catch more subtle portraits
-            if face_ratio > 0.01:
+            if face_ratio > 0.05:  # Face occupies more than 5% of image
                 image_type = "portrait"
                 confidence = min(0.7 + face_ratio, 0.95)  # Higher confidence for larger faces
                 
-                # Only override portrait if extremely document-like
-                # Requires much more evidence to overrule a face detection
-                if text_region_count > 40 and horizontal_lines > 10:
-                    if text_region_count > face_count * 20:  # Need much more text to override portrait
+                # Double-check: if there's a lot of text, might be a document with a face
+                if text_region_count > 20 and horizontal_lines > 5:
+                    if text_region_count > face_count * 10:  # Much more text than faces
                         image_type = "document"
-                        confidence = 0.65  # Lower confidence for this edge case
+                        confidence = 0.7
             else:
-                # Even small faces often indicate a portrait or scene with people
-                # Bias toward portrait for any face detection
-                if face_count >= 1:
-                    image_type = "portrait"  # Assume portrait even with small faces
-                    confidence = 0.7
-                else:
-                    image_type = "scene"
-                    confidence = 0.6
-        elif text_region_count > 15 or horizontal_lines > 5:
+                # Small faces might be part of a scene
+                image_type = "scene"
+                confidence = 0.6
+        elif text_region_count > 10 or horizontal_lines > 5:
             image_type = "document"
             confidence = min(0.6 + (text_region_count / 100), 0.95)
         else:
