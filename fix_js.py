@@ -30,7 +30,7 @@ def check_for_missing_brackets(js_code):
             open_square != close_square, 
             open_paren != close_paren)
 
-def check_for_unterminated_strings(js_code):
+def check_for_unterminated_strings(js_code, block_num):
     """Check for unterminated strings in JavaScript code"""
     # Very basic check - this won't catch all cases
     lines = js_code.splitlines()
@@ -40,14 +40,16 @@ def check_for_unterminated_strings(js_code):
         # Check for odd number of quotes
         single_quotes = line.count("'")
         double_quotes = line.count('"')
-        if single_quotes % 2 != 0:
+        if single_quotes % 2 != 0 and "//" not in line:  # Skip comments
             print(f"Potential unterminated single quote at line {line_num}: {line}")
-        if double_quotes % 2 != 0:
+        if double_quotes % 2 != 0 and "//" not in line:  # Skip comments
             print(f"Potential unterminated double quote at line {line_num}: {line}")
             
-    # Also check for specific line around the reported error
-    for i, line in enumerate(lines[890:905], 890):
-        print(f"Line {i}: {line}")
+    # For block 2, investigate the area around line 897 specifically
+    if block_num == 2 and len(lines) > 890:
+        print("\nExamining lines around the reported error (line 897):")
+        for i in range(max(0, 890), min(len(lines), 905)):
+            print(f"Line {i}: {lines[i]}")
 
 def main():
     try:
@@ -78,8 +80,8 @@ def main():
             else:
                 print(f"Block {i+1} has balanced brackets")
                 
-            print("\nChecking for unterminated strings in block {i+1}:")
-            check_for_unterminated_strings(js)
+            print(f"\nChecking for unterminated strings in block {i+1}:")
+            check_for_unterminated_strings(js, i+1)
         
     except Exception as e:
         print(f"Error: {e}")

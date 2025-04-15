@@ -586,6 +586,16 @@ def index():
             const fileName = document.getElementById('fileName');
             const loadingContainer = document.getElementById('loadingContainer');
             const resultsContainer = document.getElementById('results-container');
+            
+            // Define resetUI function at the beginning so it's available throughout the script
+            function resetUI() {
+                resultsContainer.style.display = 'none';
+                uploadZone.style.display = 'block';
+                fileInput.value = '';
+                analyzeBtn.disabled = true;
+                selectedFile.style.display = 'none';
+            }
+            const resultsContainer = document.getElementById('results-container');
             const progressBar = document.getElementById('progressBar');
             const processingStage = document.getElementById('processingStage');
             const stepsProgress = document.getElementById('stepsProgress');
