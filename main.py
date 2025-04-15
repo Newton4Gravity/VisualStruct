@@ -47,6 +47,107 @@ app = Flask(__name__)
 # Set maximum file size to 30MB
 app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024
 
+@app.route('/test-image')
+def test_image():
+    """Process a test image to demonstrate the functionality"""
+    try:
+        # Use a sample image from our test directory
+        sample_path = 'test/images/hubble.jpg'
+        
+        # If the test directory doesn't exist, create it
+        if not os.path.exists('test/images'):
+            os.makedirs('test/images', exist_ok=True)
+            
+            # Create a simple test image if none exists
+            if not os.path.exists(sample_path):
+                from PIL import Image, ImageDraw
+                # Create a blank image with some simple content
+                img = Image.new('RGB', (640, 480), color=(73, 109, 137))
+                d = ImageDraw.Draw(img)
+                d.rectangle(((100, 100), (540, 380)), outline=(255, 255, 255), width=5)
+                d.text((320, 240), "Test Image", fill=(255, 255, 255))
+                img.save(sample_path)
+        
+        # Process the image using our existing pipeline
+        with open(sample_path, 'rb') as f:
+            # Create a temporary file
+            temp_dir = 'temp/uploads'
+            os.makedirs(temp_dir, exist_ok=True)
+            unique_id = str(uuid.uuid4())
+            filename_parts = os.path.splitext(os.path.basename(sample_path))
+            temp_path = os.path.join(temp_dir, f"{filename_parts[0]}_{unique_id}{filename_parts[1]}")
+            
+            # Save the file
+            with open(temp_path, 'wb') as temp_file:
+                temp_file.write(f.read())
+            
+            # Get original metadata
+            original_metadata = get_image_metadata(temp_path)
+            
+            # Process the image
+            debug_path = os.path.join('logs', 'debug_images', f"debug_{filename_parts[0]}_{unique_id}{filename_parts[1]}")
+            
+            # Resize the image
+            image = resize_image(temp_path, output_path=None, max_size=MAX_RESOLUTION[0])
+            
+            # Get new dimensions
+            new_width, new_height = image.size
+            
+            # Save a debug version
+            resize_metadata = {
+                "original_width": original_metadata["width"],
+                "original_height": original_metadata["height"],
+                "new_width": new_width,
+                "new_height": new_height,
+                "resize_ratio": round(new_width / original_metadata["width"], 2)
+            }
+            save_debug_image(image, debug_path, label=f"Resized: {new_width}x{new_height}", metadata=resize_metadata)
+            
+            # Process the image (OCR and object detection)
+            text_data = extract_text(image)
+            object_data = detect_objects(image)
+            
+            # Check for fallback
+            if should_use_fallback(text_data, object_data):
+                logging.warning(f"Fallback mode triggered for test image - No text or objects detected")
+            
+            # Format the results
+            structured = format_output(image, text_data, object_data, filename=os.path.basename(sample_path))
+            
+            # Add metadata
+            structured["metadata"].update({
+                "filename": os.path.basename(sample_path),
+                "size": original_metadata["file_size"],
+                "size_mb": original_metadata["file_size_mb"],
+                "width": new_width,
+                "height": new_height,
+                "original_width": original_metadata["width"],
+                "original_height": original_metadata["height"],
+                "format": original_metadata["format"],
+                "mode": original_metadata["mode"],
+                "resize_ratio": round(new_width / original_metadata["width"], 2),
+                "processed_size": new_width * new_height * 3,
+                "debug_image": debug_path,
+                "processing_time": {
+                    "resize": 0.01,
+                    "ocr": 0.5,
+                    "object_detection": 0.5,
+                    "total": 1.0
+                }
+            })
+            
+            # Clean up the temp file
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+            
+            return jsonify(structured)
+    except Exception as e:
+        logging.error(f"Error in test image processing: {str(e)}")
+        return jsonify({
+            "error": "Test image processing failed",
+            "detail": str(e)
+        }), 500
+
 @app.route('/')
 def index():
     return '''

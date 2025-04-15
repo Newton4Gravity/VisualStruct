@@ -127,6 +127,17 @@
                         <p class="text-muted mt-3 small">Supported formats: PNG, JPEG, JPG, GIF, BMP</p>
                     </div>
                 </div>
+                
+                <div class="text-center mt-4 mb-4">
+                    <button class="btn btn-outline-secondary" id="test-image-btn">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-image me-2" viewBox="0 0 16 16">
+                          <path d="M6.002 5.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z"/>
+                          <path d="M2.002 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2h-12zm12 1a1 1 0 0 1 1 1v6.5l-3.777-1.947a.5.5 0 0 0-.577.093l-3.71 3.71-2.66-1.772a.5.5 0 0 0-.577.091l-3.498 3.457V3a1 1 0 0 1 1-1h12z"/>
+                        </svg>
+                        Try with Test Image
+                    </button>
+                    <p class="small text-muted mt-2">Having upload issues? Use this test image to see how the analysis works</p>
+                </div>
 
                 <div class="loading-spinner" id="loading-indicator">
                     <div class="spinner-border text-primary" role="status">
@@ -202,12 +213,90 @@
                 handleFiles(this.files);
             });
             
+            // Handle test image button
+            const testImageBtn = document.getElementById('test-image-btn');
+            if (testImageBtn) {
+                testImageBtn.addEventListener('click', function() {
+                    processTestImage();
+                });
+            }
+            
             // Process the files
             function handleFiles(files) {
                 if (files.length === 0) return;
                 
                 const file = files[0]; // Only process the first file
                 uploadFile(file);
+            }
+            
+            // Process the test image
+            function processTestImage() {
+                // Reset UI
+                resultContainer.style.display = 'none';
+                resultContainer.innerHTML = '';
+                loadingIndicator.style.display = 'block';
+                progressBar.style.width = '10%';
+                
+                // Set initial status
+                processingStatus.textContent = 'Processing test image...';
+                estimatedTime.textContent = 'Estimated time: ~3 seconds';
+                
+                // Show artificial progress
+                let progressPercent = 10;
+                const progressInterval = setInterval(() => {
+                    if (progressPercent < 90) {
+                        const increment = progressPercent < 50 ? 5 : 2;
+                        progressPercent += increment;
+                        progressBar.style.width = `${progressPercent}%`;
+                        
+                        if (progressPercent < 40) {
+                            processingStatus.textContent = 'Preparing test image...';
+                        } else if (progressPercent < 70) {
+                            processingStatus.textContent = 'Analyzing test image...';
+                            estimatedTime.textContent = 'Performing content detection...';
+                        } else {
+                            processingStatus.textContent = 'Finalizing results...';
+                            estimatedTime.textContent = 'Almost done...';
+                        }
+                    }
+                }, 100);
+                
+                // Fetch test image results
+                fetch('/test-image')
+                    .then(response => {
+                        // Clear the progress interval
+                        clearInterval(progressInterval);
+                        
+                        // Check if the request was successful
+                        if (response.ok) {
+                            // Set progress to 100%
+                            progressBar.style.width = '100%';
+                            processingStatus.textContent = 'Analysis complete!';
+                            
+                            // Parse the response as JSON
+                            return response.json();
+                        } else {
+                            throw new Error(`Server error: ${response.status}`);
+                        }
+                    })
+                    .then(data => {
+                        // Hide loading indicator
+                        loadingIndicator.style.display = 'none';
+                        
+                        // Display the results
+                        displayResults(data);
+                    })
+                    .catch(error => {
+                        // Clear the progress interval
+                        clearInterval(progressInterval);
+                        
+                        // Hide loading indicator
+                        loadingIndicator.style.display = 'none';
+                        
+                        // Show error message
+                        console.error('Test image error:', error);
+                        showError('Unable to process the test image. Please try again later.');
+                    });
             }
             
             // Upload file with simplified progress tracking
