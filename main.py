@@ -4,6 +4,9 @@ import json
 import os
 import logging
 import traceback
+import time
+import shutil
+from core.logger import log_event, log_processing_step, log_error
 from PIL import Image, ImageOps
 import asyncio
 from werkzeug.utils import secure_filename

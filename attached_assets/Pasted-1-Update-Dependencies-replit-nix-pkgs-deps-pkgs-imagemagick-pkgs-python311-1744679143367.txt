@@ -1,0 +1,150 @@
+1. Update Dependencies
+
+
+
+replit.nix
+
+{ pkgs }: {
+  deps = [
+    pkgs.imagemagick
+    pkgs.python311Full
+    pkgs.llvmPackages.libclang
+    pkgs.ffmpeg
+    pkgs.nodejs
+  ];
+}
+
+requirements.txt
+
+flask
+pillow
+imageio
+coremltools
+opencv-python
+numpy
+
+
+
+
+
+2. Resize & Preprocess Images Properly
+
+
+
+image_handler.py
+
+from PIL import Image, ImageDraw
+import os
+
+MAX_SIZE = 2048
+
+def resize_image(path):
+    img = Image.open(path)
+    img = img.convert("RGB")
+    img.thumbnail((MAX_SIZE, MAX_SIZE))
+    img.save(path)
+    return img
+
+def save_debug_image(img, out_path, label=""):
+    draw = ImageDraw.Draw(img)
+    draw.text((10, 10), label, fill="red")
+    img.save(out_path)
+
+
+
+
+
+3. Add CoreML Model Handling
+
+
+
+coreml_engine.py
+
+import coremltools as ct
+import numpy as np
+from PIL import Image
+
+# Load your CoreML model (exported as .mlmodel)
+model = ct.models.MLModel("model.mlmodel")
+
+def image_to_array(image: Image.Image):
+    return np.asarray(image).astype(np.float32) / 255.0
+
+def run_coreml_model(img: Image.Image):
+    input_data = {"image": image_to_array(img)}
+    output = model.predict(input_data)
+    return output
+Make sure to convert and test your .mlmodel locally and then upload it into the project directory.
+
+
+
+
+4. Hook Everything into Flask
+
+
+
+main.py
+
+from flask import Flask, request, jsonify
+from image_handler import resize_image, save_debug_image
+from coreml_engine import run_coreml_model
+import os
+
+app = Flask(__name__)
+UPLOAD_DIR = "uploads"
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+@app.route('/analyze', methods=['POST'])
+def analyze():
+    image_file = request.files['image']
+    path = os.path.join(UPLOAD_DIR, image_file.filename)
+    image_file.save(path)
+
+    resized = resize_image(path)
+    save_debug_image(resized.copy(), path.replace(".png", "_debug.png"), label="resized")
+
+    results = run_coreml_model(resized)
+
+    return jsonify({
+        "status": "processed",
+        "coreml_output": results,
+    })
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000)
+
+
+
+
+
+5. Add .replit Run Config
+
+run: python3 main.py
+language: python3
+entrypoint: main.py
+
+
+
+
+
+6. Notes on CoreML Models
+
+
+You can convert models using:
+
+coremltools convert your_model.onnx --input-description '{"image": ImageType(shape=(1, 224, 224, 3))}' --output your_model.mlmodel
+
+Test it offline before uploading.
+
+
+
+
+
+7. Debug + Logging
+
+
+Add a basic log file:
+with open("coreml_debug.log", "a") as f:
+    f.write(str(results) + "\n")
+
+

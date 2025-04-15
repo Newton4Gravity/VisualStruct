@@ -1,5 +1,6 @@
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageDraw
 import os
+import logging
 
 def resize_image(input_path, output_path=None, max_size=2048):
     """
@@ -68,6 +69,45 @@ def get_image_metadata(image_path):
             "file_size": file_size,
             "file_size_mb": round(file_size / (1024 * 1024), 2)
         }
+
+def save_debug_image(img, out_path, label="", metadata=None):
+    """
+    Save a debug version of the image with annotations for troubleshooting.
+    
+    Args:
+        img (PIL.Image): The image to annotate
+        out_path (str): Path to save the debug image
+        label (str): Text label to add to the image
+        metadata (dict, optional): Additional metadata to display on the image
+    
+    Returns:
+        str: Path to the saved debug image
+    """
+    try:
+        # Create a copy to avoid modifying the original
+        debug_img = img.copy()
+        draw = ImageDraw.Draw(debug_img)
+        
+        # Add label at the top
+        draw.rectangle(((0, 0), (debug_img.width, 30)), fill=(0, 0, 0, 128))
+        draw.text((10, 10), label, fill=(255, 255, 255))
+        
+        # Add metadata if provided
+        if metadata and isinstance(metadata, dict):
+            y_pos = 40
+            draw.rectangle(((0, 30), (debug_img.width, 30 + 20 * len(metadata))), fill=(0, 0, 0, 100))
+            for key, value in metadata.items():
+                draw.text((10, y_pos), f"{key}: {value}", fill=(255, 255, 255))
+                y_pos += 20
+        
+        # Save the debug image
+        os.makedirs(os.path.dirname(out_path) if os.path.dirname(out_path) else '.', exist_ok=True)
+        debug_img.save(out_path)
+        logging.info(f"Debug image saved to {out_path}")
+        return out_path
+    except Exception as e:
+        logging.error(f"Error saving debug image: {str(e)}")
+        return None
 
 def validate_image(file_path, max_size_mb=30):
     """
