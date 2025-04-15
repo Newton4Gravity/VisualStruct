@@ -1072,6 +1072,7 @@ dependencies = [
     { name = "pytesseract" },
     { name = "python-multipart" },
     { name = "uvicorn" },
+    { name = "werkzeug" },
 ]
 
 [package.metadata]
@@ -1091,6 +1092,7 @@ requires-dist = [
     { name = "pytesseract", specifier = ">=0.3.13" },
     { name = "python-multipart", specifier = ">=0.0.20" },
     { name = "uvicorn", specifier = ">=0.34.1" },
+    { name = "werkzeug", specifier = ">=3.1.3" },
 ]
 
 [[package]]
