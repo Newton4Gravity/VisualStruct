@@ -1,5 +1,6 @@
 {pkgs}: {
   deps = [
+    pkgs.wget
     pkgs.unzip
     pkgs.tesseract
     pkgs.libGLU

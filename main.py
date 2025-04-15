@@ -2,12 +2,42 @@ from flask import Flask, request, jsonify, render_template_string, Response
 import io
 import json
 import os
+import logging
+import traceback
 from PIL import Image, ImageOps
 import asyncio
 from werkzeug.utils import secure_filename
 
-# Import only what we need
-from api.routes import MAX_RESOLUTION, MAX_SIZE_MB, format_output, extract_text, detect_objects
+# Set up logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.StreamHandler()
+    ]
+)
+
+# Import from our API routes
+from api.routes import MAX_RESOLUTION, MAX_SIZE_MB, format_output
+
+# Import our enhanced modules for OCR and object detection
+# Use the existing modules for compatibility
+from api.routes import extract_text as api_extract_text, detect_objects as api_detect_objects
+
+# Import our new modules, we'll use these as fallbacks or enhancements
+try:
+    from ocr_engine import extract_text as ocr_extract_text
+    from object_detector import detect_objects as detector_detect_objects, detect_objects_fallback
+    
+    # Use enhanced modules when available
+    extract_text = ocr_extract_text
+    detect_objects = detector_detect_objects
+    logging.info("Using enhanced OCR and object detection modules")
+except ImportError:
+    # Fall back to original modules
+    extract_text = api_extract_text
+    detect_objects = api_detect_objects
+    logging.warning("Using original OCR and object detection modules (enhanced modules not available)")
 
 app = Flask(__name__)
 
