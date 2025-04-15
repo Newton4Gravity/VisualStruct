@@ -1191,8 +1191,16 @@ def handle_upload():
                 "processing_time": round(obj_time, 2)
             })
             
-            # Format results
-            structured = format_output(image, text_data, object_data)
+            # Check if we need to enable fallback mode
+            if should_use_fallback(text_data, object_data):
+                log_event("fallback_triggered", {
+                    "reason": "No text or objects detected",
+                    "filename": file.filename
+                })
+                logging.warning(f"Fallback mode triggered for {file.filename} - No text or objects detected")
+            
+            # Format results with proper filename
+            structured = format_output(image, text_data, object_data, filename=file.filename)
             
             # Add detailed metadata
             structured["metadata"].update({
@@ -1239,7 +1247,53 @@ def handle_upload():
                                      metadata={"error": str(e)})
                 except:
                     pass
+            
+            # Try to generate a fallback response instead of a plain error
+            try:
+                if image is not None:
+                    # Create a minimal base response
+                    base_response = {
+                        "metadata": {
+                            "filename": file.filename,
+                            "format": getattr(image, "format", "unknown"),
+                            "mode": getattr(image, "mode", "unknown"),
+                            "width": getattr(image, "width", 0),
+                            "height": getattr(image, "height", 0),
+                            "original_width": getattr(image, "original_width", getattr(image, "width", 0)),
+                            "original_height": getattr(image, "original_height", getattr(image, "height", 0)),
+                            "resize_ratio": getattr(image, "resize_ratio", 1.0)
+                        },
+                        "text_content": {"detected_text": []},
+                        "visual_content": {"count": 0, "detected_objects": [], 
+                                         "error": f"Processing error: {str(e)}"}
+                    }
                     
+                    # Generate fallback data
+                    fallback_data = generate_fallback_output(base_response)
+                    if fallback_data:
+                        # Create a response with the fallback data
+                        response = base_response.copy()
+                        response["fallback"] = fallback_data
+                        response["summary"] = {
+                            "description": "Error with fallback - " + fallback_data["reason"],
+                            "fallback_mode": True,
+                            "error": str(e),
+                            "word_count": 0,
+                            "object_count": 0
+                        }
+                        
+                        log_event("error_with_fallback", {
+                            "error": str(e),
+                            "filename": file.filename,
+                            "fallback_used": True
+                        })
+                        
+                        # Return the fallback response with a 207 status (partial success)
+                        return jsonify(response), 207
+            except Exception as fallback_error:
+                log_error("Fallback generation failed", "fallback_mechanism", fallback_error)
+                
+            # If fallback fails, return the original error
             return jsonify({
                 "error": "Image processing failed",
                 "detail": str(e)
