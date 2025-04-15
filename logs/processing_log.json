@@ -463,5 +463,9 @@
     "error": "Object of type int32 is not JSON serializable",
     "filename": "59F78E56-504E-4BA7-85D0-C96B4BA3B629.png",
     "fallback_used": true
+  },
+  {
+    "timestamp": 1744728437.3435736,
+    "type": "upload_started"
   }
 ]
