@@ -380,5 +380,88 @@
   {
     "timestamp": 1744723403.6114955,
     "type": "upload_started"
+  },
+  {
+    "timestamp": 1744724251.2380848,
+    "type": "upload_started"
+  },
+  {
+    "timestamp": "2025-04-15T13:37:57.054443",
+    "type": "processing_step",
+    "step": "file_saved",
+    "image_path": "temp/uploads/59F78E56-504E-4BA7-85D0-C96B4BA3B629_e040677b-f8f8-4466-9068-33c696fee1ad.png",
+    "metadata": {
+      "filename": "59F78E56-504E-4BA7-85D0-C96B4BA3B629.png",
+      "content_type": "image/png",
+      "size_bytes": 2153069
+    }
+  },
+  {
+    "timestamp": "2025-04-15T13:37:57.107988",
+    "type": "processing_step",
+    "step": "metadata_extracted",
+    "image_path": "temp/uploads/59F78E56-504E-4BA7-85D0-C96B4BA3B629_e040677b-f8f8-4466-9068-33c696fee1ad.png",
+    "metadata": {
+      "width": 1024,
+      "height": 1536,
+      "format": "PNG",
+      "mode": "RGB",
+      "file_size": 2153069,
+      "file_size_mb": 2.05
+    }
+  },
+  {
+    "timestamp": "2025-04-15T13:37:58.086765",
+    "type": "processing_step",
+    "step": "image_resized",
+    "image_path": "logs/debug_images/debug_59F78E56-504E-4BA7-85D0-C96B4BA3B629_e040677b-f8f8-4466-9068-33c696fee1ad.png",
+    "metadata": {
+      "original_width": 1024,
+      "original_height": 1536,
+      "new_width": 1024,
+      "new_height": 1536,
+      "resize_ratio": 1.0,
+      "processing_time": "0.05s"
+    }
+  },
+  {
+    "timestamp": "2025-04-15T13:37:59.570197",
+    "type": "processing_step",
+    "step": "ocr_completed",
+    "metadata": {
+      "word_count": 0,
+      "character_count": 0,
+      "processing_time": 1.48
+    }
+  },
+  {
+    "timestamp": "2025-04-15T13:38:00.074237",
+    "type": "processing_step",
+    "step": "object_detection_completed",
+    "metadata": {
+      "object_count": 2,
+      "image_type": "portrait",
+      "processing_time": 0.5
+    }
+  },
+  {
+    "timestamp": "2025-04-15T13:38:00.075714",
+    "type": "processing_completed",
+    "image_type": "portrait",
+    "processing_time": 2.04
+  },
+  {
+    "timestamp": "2025-04-15T13:38:00.371656",
+    "type": "error",
+    "message": "Image processing error",
+    "source": "image_processing",
+    "exception": "Object of type int32 is not JSON serializable"
+  },
+  {
+    "timestamp": "2025-04-15T13:38:01.269726",
+    "type": "error_with_fallback",
+    "error": "Object of type int32 is not JSON serializable",
+    "filename": "59F78E56-504E-4BA7-85D0-C96B4BA3B629.png",
+    "fallback_used": true
   }
 ]
