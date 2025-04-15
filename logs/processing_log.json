@@ -479,5 +479,9 @@
   {
     "timestamp": 1744736618.2930477,
     "type": "upload_started"
+  },
+  {
+    "timestamp": 1744737771.5012057,
+    "type": "upload_started"
   }
 ]

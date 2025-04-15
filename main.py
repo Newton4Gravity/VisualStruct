@@ -1324,18 +1324,6 @@ def handle_upload():
             log_error("No file selected", "handle_upload")
             return jsonify({"error": "No file selected"}), 400
             
-        # Improved file handling - save file directly to disk to avoid memory issues
-        filename = secure_filename(file.filename)
-        file_path = os.path.join(UPLOAD_FOLDER, f"{str(uuid.uuid4())}_{filename}")
-        
-        try:
-            # Save file to disk immediately
-            file.save(file_path)
-            logging.info(f"File saved to {file_path}")
-        except Exception as save_error:
-            log_error(f"Failed to save file: {str(save_error)}", "handle_upload")
-            return jsonify({"error": "Failed to save uploaded file"}), 500
-            
         # File type validation
         file_type = file.content_type
         if not file_type.startswith('image/'):
@@ -1343,19 +1331,26 @@ def handle_upload():
                       f"Expected image/*, received {file_type}")
             return jsonify({"error": "Please upload an image file"}), 400
         
-        # Create a temp directory if it doesn't exist
+        # Create necessary directories if they don't exist
         temp_dir = os.path.join('temp', 'uploads')
         debug_dir = os.path.join('logs', 'debug_images')
         os.makedirs(temp_dir, exist_ok=True)
         os.makedirs(debug_dir, exist_ok=True)
+        os.makedirs(UPLOAD_FOLDER, exist_ok=True)
         
-        # Save to temporary file with a unique name to avoid conflicts
-        import uuid
+        # Generate a unique filename to avoid conflicts
         unique_id = str(uuid.uuid4())
         secure_name = secure_filename(file.filename)
         filename_parts = os.path.splitext(secure_name)
-        temp_path = os.path.join(temp_dir, f"{filename_parts[0]}_{unique_id}{filename_parts[1]}")
-        file.save(temp_path)
+        
+        # Save file to temporary location for processing
+        try:
+            temp_path = os.path.join(temp_dir, f"{filename_parts[0]}_{unique_id}{filename_parts[1]}")
+            file.save(temp_path)
+            logging.info(f"File saved to {temp_path}")
+        except Exception as save_error:
+            log_error(f"Failed to save file: {str(save_error)}", "handle_upload")
+            return jsonify({"error": "Failed to save uploaded file"}), 500
         
         # Log the file was saved successfully
         log_processing_step("file_saved", temp_path, {
@@ -1370,7 +1365,7 @@ def handle_upload():
             log_error(f"Invalid image: {error_message}", "validate_image")
             
             # For completely invalid files, we should still try to use the fallback
-            if "Invalid image file" in error_message:
+            if error_message and "Invalid image file" in str(error_message):
                 logging.warning(f"Invalid image detected, trying fallback mechanism: {error_message}")
                 
                 try:
@@ -1526,57 +1521,75 @@ def handle_upload():
             }
             log_error("Image processing error", "image_processing", e)
             
+            # Variable to track whether the image was successfully processed
+            image_available = 'image' in locals() and image is not None
+            
             # Save a debug image of the error if possible
-            if image is not None and debug_path:
+            if image_available and debug_path:
                 try:
                     save_debug_image(image, debug_path.replace(".jpg", "_error.jpg"), 
                                      label=f"Error: {str(e)[:50]}...", 
                                      metadata={"error": str(e)})
-                except:
-                    pass
+                except Exception as debug_error:
+                    logging.warning(f"Failed to save debug image: {str(debug_error)}")
             
             # Try to generate a fallback response instead of a plain error
             try:
-                if image is not None:
-                    # Create a minimal base response
-                    base_response = {
-                        "metadata": {
-                            "filename": file.filename,
-                            "format": getattr(image, "format", "unknown"),
-                            "mode": getattr(image, "mode", "unknown"),
-                            "width": getattr(image, "width", 0),
-                            "height": getattr(image, "height", 0),
-                            "original_width": getattr(image, "original_width", getattr(image, "width", 0)),
-                            "original_height": getattr(image, "original_height", getattr(image, "height", 0)),
-                            "resize_ratio": getattr(image, "resize_ratio", 1.0)
-                        },
-                        "text_content": {"detected_text": []},
-                        "visual_content": {"count": 0, "detected_objects": [], 
-                                         "error": f"Processing error: {str(e)}"}
+                # Get metadata either from the processed image or original file
+                meta = {}
+                
+                if image_available:
+                    # Image was loaded but processing failed
+                    meta = {
+                        "filename": file.filename,
+                        "format": getattr(image, "format", "unknown"),
+                        "mode": getattr(image, "mode", "unknown"),
+                        "width": getattr(image, "width", 0),
+                        "height": getattr(image, "height", 0),
+                        "original_width": original_metadata.get("width", 0) if 'original_metadata' in locals() else 0,
+                        "original_height": original_metadata.get("height", 0) if 'original_metadata' in locals() else 0,
+                        "resize_ratio": round(getattr(image, "width", 0) / original_metadata.get("width", 1), 2) if 'original_metadata' in locals() else 1.0
+                    }
+                else:
+                    # Failed earlier, use whatever metadata we have
+                    meta = {
+                        "filename": file.filename,
+                        "format": original_metadata.get("format", "unknown") if 'original_metadata' in locals() else "unknown",
+                        "mode": original_metadata.get("mode", "unknown") if 'original_metadata' in locals() else "unknown",
+                        "width": original_metadata.get("width", 0) if 'original_metadata' in locals() else 0,
+                        "height": original_metadata.get("height", 0) if 'original_metadata' in locals() else 0,
+                    }
+                
+                # Create a minimal base response
+                base_response = {
+                    "metadata": meta,
+                    "text_content": {"detected_text": []},
+                    "visual_content": {"count": 0, "detected_objects": [], 
+                                     "error": f"Processing error: {str(e)}"}
+                }
+                
+                # Generate fallback data
+                fallback_data = generate_fallback_output(base_response)
+                if fallback_data:
+                    # Create a response with the fallback data
+                    response = base_response.copy()
+                    response["fallback"] = fallback_data
+                    response["summary"] = {
+                        "description": "Error with fallback - " + fallback_data["reason"],
+                        "fallback_mode": True,
+                        "error": str(e),
+                        "word_count": 0,
+                        "object_count": 0
                     }
                     
-                    # Generate fallback data
-                    fallback_data = generate_fallback_output(base_response)
-                    if fallback_data:
-                        # Create a response with the fallback data
-                        response = base_response.copy()
-                        response["fallback"] = fallback_data
-                        response["summary"] = {
-                            "description": "Error with fallback - " + fallback_data["reason"],
-                            "fallback_mode": True,
-                            "error": str(e),
-                            "word_count": 0,
-                            "object_count": 0
-                        }
-                        
-                        log_event("error_with_fallback", {
-                            "error": str(e),
-                            "filename": file.filename,
-                            "fallback_used": True
-                        })
-                        
-                        # Return the fallback response with a 207 status (partial success)
-                        return jsonify(response), 207
+                    log_event("error_with_fallback", {
+                        "error": str(e),
+                        "filename": file.filename,
+                        "fallback_used": True
+                    })
+                    
+                    # Return the fallback response with a 207 status (partial success)
+                    return jsonify(response), 207
             except Exception as fallback_error:
                 log_error("Fallback generation failed", "fallback_mechanism", fallback_error)
                 
