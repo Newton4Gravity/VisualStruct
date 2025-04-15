@@ -46,8 +46,20 @@ except ImportError:
     logging.warning("Using original OCR and object detection modules (enhanced modules not available)")
 
 app = Flask(__name__)
-# Set maximum file size to 15MB for better stability
-app.config['MAX_CONTENT_LENGTH'] = 15 * 1024 * 1024
+# Set maximum file size to 20MB with better error handling
+app.config['MAX_CONTENT_LENGTH'] = 20 * 1024 * 1024
+
+# Ensure upload directories exist
+UPLOAD_FOLDER = "uploads"
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+# Add error handler for large files
+from werkzeug.exceptions import RequestEntityTooLarge
+
+@app.errorhandler(RequestEntityTooLarge)
+def handle_large_file(e):
+    log_error("File too large", "handle_large_file")
+    return jsonify({"error": "File too large - exceeds 20MB limit"}), 413
 
 @app.route('/test-image')
 def test_image():
@@ -1290,15 +1302,16 @@ def index():
 
 @app.route('/upload/', methods=['POST'])
 def handle_upload():
-    """Handle file upload and processing for image analysis with improved progress tracking"""
+    """Handle file upload and processing for image analysis with improved progress tracking and worker protection"""
     from image_handler import validate_image, resize_image, get_image_metadata, save_debug_image
     
     temp_path = None
     debug_path = None
+    start_time = time.time()
     
     try:
         # Log the start of processing
-        log_event("upload_started", {"timestamp": time.time()})
+        log_event("upload_started", {"timestamp": start_time})
         
         # Basic request validation
         if 'file' not in request.files:
@@ -1310,6 +1323,18 @@ def handle_upload():
         if file.filename == '':
             log_error("No file selected", "handle_upload")
             return jsonify({"error": "No file selected"}), 400
+            
+        # Improved file handling - save file directly to disk to avoid memory issues
+        filename = secure_filename(file.filename)
+        file_path = os.path.join(UPLOAD_FOLDER, f"{str(uuid.uuid4())}_{filename}")
+        
+        try:
+            # Save file to disk immediately
+            file.save(file_path)
+            logging.info(f"File saved to {file_path}")
+        except Exception as save_error:
+            log_error(f"Failed to save file: {str(save_error)}", "handle_upload")
+            return jsonify({"error": "Failed to save uploaded file"}), 500
             
         # File type validation
         file_type = file.content_type

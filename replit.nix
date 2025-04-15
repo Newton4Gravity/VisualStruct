@@ -1,5 +1,9 @@
 {pkgs}: {
   deps = [
+    pkgs.which
+    pkgs.libpng
+    pkgs.libjpeg_turbo
+    pkgs.ffmpeg
     pkgs.imagemagick
     pkgs.wget
     pkgs.unzip
