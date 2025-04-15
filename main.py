@@ -1075,27 +1075,38 @@ def index():
 @app.route('/upload/', methods=['POST'])
 def handle_upload():
     """Handle file upload and processing for image analysis with improved progress tracking"""
-    from image_handler import validate_image, resize_image, get_image_metadata
+    from image_handler import validate_image, resize_image, get_image_metadata, save_debug_image
     
     temp_path = None
+    debug_path = None
+    
     try:
+        # Log the start of processing
+        log_event("upload_started", {"timestamp": time.time()})
+        
         # Basic request validation
         if 'file' not in request.files:
+            log_error("No file part in the request", "handle_upload")
             return jsonify({"error": "No file part"}), 400
             
         file = request.files['file']
         
         if file.filename == '':
+            log_error("No file selected", "handle_upload")
             return jsonify({"error": "No file selected"}), 400
             
         # File type validation
         file_type = file.content_type
         if not file_type.startswith('image/'):
+            log_error("Invalid file type submitted", "handle_upload", 
+                      f"Expected image/*, received {file_type}")
             return jsonify({"error": "Please upload an image file"}), 400
         
         # Create a temp directory if it doesn't exist
-        temp_dir = os.path.join('/tmp', 'visualstruct_uploads')
+        temp_dir = os.path.join('temp', 'uploads')
+        debug_dir = os.path.join('logs', 'debug_images')
         os.makedirs(temp_dir, exist_ok=True)
+        os.makedirs(debug_dir, exist_ok=True)
         
         # Save to temporary file with a unique name to avoid conflicts
         import uuid
@@ -1105,9 +1116,17 @@ def handle_upload():
         temp_path = os.path.join(temp_dir, f"{filename_parts[0]}_{unique_id}{filename_parts[1]}")
         file.save(temp_path)
         
+        # Log the file was saved successfully
+        log_processing_step("file_saved", temp_path, {
+            "filename": file.filename,
+            "content_type": file_type,
+            "size_bytes": os.path.getsize(temp_path)
+        })
+        
         # Validate the image
         is_valid, error_message = validate_image(temp_path, MAX_SIZE_MB)
         if not is_valid:
+            log_error(f"Invalid image: {error_message}", "validate_image")
             return jsonify({
                 "error": "Invalid image",
                 "detail": error_message
@@ -1115,14 +1134,21 @@ def handle_upload():
         
         # Get original metadata before processing
         original_metadata = get_image_metadata(temp_path)
+        log_processing_step("metadata_extracted", temp_path, original_metadata)
         
         # Image processing
         try:
+            # Create debug path for the resized image
+            debug_path = os.path.join('logs', 'debug_images', f"debug_{filename_parts[0]}_{unique_id}{filename_parts[1]}")
+            
             # Use our image handler module to resize the image and get the resized image
             # We need to pass None as output_path to get the image object back
+            start_time = time.time()
             image = resize_image(temp_path, output_path=None, max_size=MAX_RESOLUTION[0])
+            resize_time = time.time() - start_time
             
             if image is None:
+                log_error("Failed to resize image", "resize_image")
                 return jsonify({
                     "error": "Image processing failed",
                     "detail": "Failed to resize image"
@@ -1131,9 +1157,38 @@ def handle_upload():
             # Get new dimensions after resizing
             new_width, new_height = image.size
             
-            # Core processing
+            # Save a debug version of the image
+            resize_metadata = {
+                "original_width": original_metadata["width"],
+                "original_height": original_metadata["height"],
+                "new_width": new_width,
+                "new_height": new_height,
+                "resize_ratio": round(new_width / original_metadata["width"], 2),
+                "processing_time": f"{resize_time:.2f}s"
+            }
+            save_debug_image(image, debug_path, label=f"Resized: {new_width}x{new_height}", metadata=resize_metadata)
+            
+            log_processing_step("image_resized", debug_path, resize_metadata)
+            
+            # Core processing - OCR (text extraction)
+            start_time = time.time()
             text_data = extract_text(image)
+            ocr_time = time.time() - start_time
+            log_processing_step("ocr_completed", None, {
+                "word_count": text_data.get("word_count", 0),
+                "character_count": text_data.get("character_count", 0),
+                "processing_time": round(ocr_time, 2)
+            })
+            
+            # Core processing - Object detection
+            start_time = time.time()
             object_data = detect_objects(image)
+            obj_time = time.time() - start_time
+            log_processing_step("object_detection_completed", None, {
+                "object_count": object_data.get("count", 0),
+                "image_type": object_data.get("image_type", "unknown"),
+                "processing_time": round(obj_time, 2)
+            })
             
             # Format results
             structured = format_output(image, text_data, object_data)
@@ -1150,34 +1205,61 @@ def handle_upload():
                 "format": original_metadata["format"],
                 "mode": original_metadata["mode"],
                 "resize_ratio": round(new_width / original_metadata["width"], 2),
-                "processed_size": new_width * new_height * 3  # Approximate size in bytes (RGB = 3 bytes per pixel)
+                "processed_size": new_width * new_height * 3,  # Approximate size in bytes (RGB = 3 bytes per pixel)
+                "debug_image": debug_path,
+                "processing_time": {
+                    "resize": round(resize_time, 2),
+                    "ocr": round(ocr_time, 2),
+                    "object_detection": round(obj_time, 2),
+                    "total": round(resize_time + ocr_time + obj_time, 2)
+                }
+            })
+            
+            # Log successful processing
+            log_event("processing_completed", {
+                "image_type": object_data.get("image_type", "unknown"),
+                "processing_time": round(resize_time + ocr_time + obj_time, 2)
             })
             
             return jsonify(structured)
             
         except Exception as e:
-            import traceback
-            print(f"Image processing error: {str(e)}")
-            print(traceback.format_exc())
+            error_details = {
+                "error": str(e),
+                "traceback": traceback.format_exc()
+            }
+            log_error("Image processing error", "image_processing", e)
+            
+            # Save a debug image of the error if possible
+            if image is not None and debug_path:
+                try:
+                    save_debug_image(image, debug_path.replace(".jpg", "_error.jpg"), 
+                                     label=f"Error: {str(e)[:50]}...", 
+                                     metadata={"error": str(e)})
+                except:
+                    pass
+                    
             return jsonify({
                 "error": "Image processing failed",
                 "detail": str(e)
             }), 500
             
     except Exception as e:
-        import traceback
-        print(f"Upload error: {str(e)}")
-        print(traceback.format_exc())
+        error_details = {
+            "error": str(e),
+            "traceback": traceback.format_exc()
+        }
+        log_error("Upload error", "handle_upload", e)
         return jsonify({
             "error": "Upload failed",
             "detail": str(e)
         }), 500
         
     finally:
-        # Clean up temp file
+        # Clean up temp file but keep debug images
         if temp_path and os.path.exists(temp_path):
             try:
                 os.remove(temp_path)
+                logging.debug(f"Removed temporary file: {temp_path}")
             except Exception as e:
-                print(f"Warning: Failed to remove temp file {temp_path}: {str(e)}")
-                pass
+                log_error(f"Failed to remove temp file", "cleanup", e)
