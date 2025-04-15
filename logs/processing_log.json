@@ -161,5 +161,129 @@
     "type": "error",
     "message": "Invalid image: Invalid image file: cannot identify image file 'temp/uploads/blank_b4d02c88-b841-459c-96e6-25aca61ddbb6.jpg'",
     "source": "validate_image"
+  },
+  {
+    "timestamp": 1744721566.1805649,
+    "type": "upload_started"
+  },
+  {
+    "timestamp": "2025-04-15T12:52:46.182746",
+    "type": "processing_step",
+    "step": "file_saved",
+    "image_path": "temp/uploads/blank_image_27ab78dc-efe5-43d2-9c7a-230ad18df21e.jpg",
+    "metadata": {
+      "filename": "blank_image.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 203
+    }
+  },
+  {
+    "timestamp": "2025-04-15T12:52:46.230694",
+    "type": "processing_step",
+    "step": "metadata_extracted",
+    "image_path": "temp/uploads/blank_image_27ab78dc-efe5-43d2-9c7a-230ad18df21e.jpg",
+    "metadata": {
+      "width": 100,
+      "height": 100,
+      "format": "JPEG",
+      "mode": "L",
+      "file_size": 203,
+      "file_size_mb": 0.0
+    }
+  },
+  {
+    "timestamp": "2025-04-15T12:52:46.600617",
+    "type": "processing_step",
+    "step": "image_resized",
+    "image_path": "logs/debug_images/debug_blank_image_27ab78dc-efe5-43d2-9c7a-230ad18df21e.jpg",
+    "metadata": {
+      "original_width": 100,
+      "original_height": 100,
+      "new_width": 100,
+      "new_height": 100,
+      "resize_ratio": 1.0,
+      "processing_time": "0.00s"
+    }
+  },
+  {
+    "timestamp": "2025-04-15T12:52:47.224669",
+    "type": "processing_step",
+    "step": "ocr_completed",
+    "metadata": {
+      "word_count": 0,
+      "character_count": 0,
+      "processing_time": 0.62
+    }
+  },
+  {
+    "timestamp": "2025-04-15T12:52:48.183691",
+    "type": "processing_step",
+    "step": "object_detection_completed",
+    "metadata": {
+      "object_count": 0,
+      "image_type": "unknown",
+      "processing_time": 0.96
+    }
+  },
+  {
+    "timestamp": "2025-04-15T12:52:48.184463",
+    "type": "fallback_triggered",
+    "reason": "No text or objects detected",
+    "filename": "blank_image.jpg"
+  },
+  {
+    "timestamp": "2025-04-15T12:52:48.186365",
+    "type": "processing_completed",
+    "image_type": "unknown",
+    "processing_time": 1.58
+  },
+  {
+    "timestamp": 1744721572.8079674,
+    "type": "upload_started"
+  },
+  {
+    "timestamp": "2025-04-15T12:52:52.809965",
+    "type": "processing_step",
+    "step": "file_saved",
+    "image_path": "temp/uploads/fake_5ee4bd3b-6349-498f-ab88-afc875f0087f.jpg",
+    "metadata": {
+      "filename": "fake.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 25
+    }
+  },
+  {
+    "timestamp": "2025-04-15T12:52:52.878327",
+    "type": "error",
+    "message": "Invalid image: Invalid image file: cannot identify image file 'temp/uploads/fake_5ee4bd3b-6349-498f-ab88-afc875f0087f.jpg'",
+    "source": "validate_image"
+  },
+  {
+    "timestamp": 1744721640.7887669,
+    "type": "upload_started"
+  },
+  {
+    "timestamp": "2025-04-15T12:54:00.790866",
+    "type": "processing_step",
+    "step": "file_saved",
+    "image_path": "temp/uploads/fake_7f97e9e3-fc65-401d-8dd2-38d27641e96e.jpg",
+    "metadata": {
+      "filename": "fake.jpg",
+      "content_type": "image/jpeg",
+      "size_bytes": 25
+    }
+  },
+  {
+    "timestamp": "2025-04-15T12:54:00.836561",
+    "type": "error",
+    "message": "Invalid image: Invalid image file: cannot identify image file 'temp/uploads/fake_7f97e9e3-fc65-401d-8dd2-38d27641e96e.jpg'",
+    "source": "validate_image"
+  },
+  {
+    "timestamp": "2025-04-15T12:54:00.837635",
+    "type": "invalid_image_with_fallback",
+    "error": "Invalid image file: cannot identify image file 'temp/uploads/fake_7f97e9e3-fc65-401d-8dd2-38d27641e96e.jpg'",
+    "filename": "fake.jpg",
+    "fallback_used": true
   }
 ]

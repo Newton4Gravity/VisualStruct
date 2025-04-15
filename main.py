@@ -1238,6 +1238,53 @@ def handle_upload():
         is_valid, error_message = validate_image(temp_path, MAX_SIZE_MB)
         if not is_valid:
             log_error(f"Invalid image: {error_message}", "validate_image")
+            
+            # For completely invalid files, we should still try to use the fallback
+            if "Invalid image file" in error_message:
+                logging.warning(f"Invalid image detected, trying fallback mechanism: {error_message}")
+                
+                try:
+                    # Create a minimal base response
+                    base_response = {
+                        "metadata": {
+                            "filename": file.filename,
+                            "format": "unknown",
+                            "mode": "unknown",
+                            "width": 0,
+                            "height": 0,
+                        },
+                        "text_content": {"detected_text": []},
+                        "visual_content": {"count": 0, "detected_objects": [], 
+                                         "error": f"Invalid image: {error_message}"}
+                    }
+                    
+                    # Generate fallback data
+                    fallback_data = generate_fallback_output(base_response)
+                    if fallback_data:
+                        # Create a response with the fallback data
+                        response = base_response.copy()
+                        response["fallback"] = fallback_data
+                        response["summary"] = {
+                            "description": "Invalid file with fallback",
+                            "fallback_mode": True,
+                            "error": error_message,
+                            "word_count": 0,
+                            "object_count": 0,
+                            "fallback_reason": "Invalid image file" 
+                        }
+                        
+                        log_event("invalid_image_with_fallback", {
+                            "error": error_message,
+                            "filename": file.filename,
+                            "fallback_used": True
+                        })
+                        
+                        # Return the fallback response with a 207 status (partial success)
+                        return jsonify(response), 207
+                except Exception as fallback_error:
+                    logging.error(f"Failed to generate fallback for invalid image: {str(fallback_error)}")
+            
+            # If fallback fails or we don't want to use fallback for this case, return normal error
             return jsonify({
                 "error": "Invalid image",
                 "detail": error_message
