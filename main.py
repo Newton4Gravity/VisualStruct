@@ -1359,11 +1359,13 @@ def handle_upload():
                 # Check if we should use fallback for better error handling
                 if should_use_fallback(text_data, object_data):
                     fallback_output = generate_fallback_output(structured)
-                    if fallback_output:
+                    if fallback_output and isinstance(structured, dict):
                         structured['fallback'] = fallback_output
-                        # Make sure status is a string, not a dictionary key
-                        if isinstance(structured, dict) and 'status' not in structured:
-                            structured['status'] = 'fallback_used'
+                        # Add a status field if it doesn't exist
+                        if 'status' not in structured:
+                            # Use string value for status
+                            status_value = 'fallback_used'
+                            structured['status'] = status_value
                         logging.warning(f"Fallback mechanism used for {secure_name}")
         except Exception as e:
             error_detail = traceback.format_exc()

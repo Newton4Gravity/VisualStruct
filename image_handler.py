@@ -158,6 +158,7 @@ def validate_image(file_path, max_size_mb=20):
 def process_large_image(input_path, temp_dir=None, max_size=2048):
     """
     Process large images with memory-efficient handling to prevent crashes.
+    Uses a staged approach with incremental processing for very large images.
     
     Args:
         input_path (str): Path to the input image file
@@ -174,22 +175,74 @@ def process_large_image(input_path, temp_dir=None, max_size=2048):
         temp_dir = "temp/uploads"
     
     os.makedirs(temp_dir, exist_ok=True)
-    temp_file = os.path.join(temp_dir, f"resized_{os.path.basename(input_path)}")
+    
+    # Generate unique temporary file names
+    unique_id = str(int(time.time() * 1000))
+    base_name = os.path.basename(input_path)
+    temp_file = os.path.join(temp_dir, f"resized_{unique_id}_{base_name}")
     
     try:
         # Process in blocks to avoid memory issues
         start_time = time.time()
         logging.info(f"Starting large image processing: {input_path}")
         
-        # Try to get basic metadata without loading the whole image
-        with Image.open(input_path) as img:
-            original_width, original_height = img.size
-            original_format = img.format or "JPEG"
-            original_mode = img.mode
-            logging.info(f"Image size: {original_width}x{original_height}, Format: {original_format}, Mode: {original_mode}")
+        # Check file size
+        file_size_mb = os.path.getsize(input_path) / (1024 * 1024)
         
-        # Resize the image to max_size (default: 2048px max dimension)
-        resize_image(input_path, temp_file, max_size)
+        # Try to get basic metadata without loading the whole image
+        try:
+            with Image.open(input_path) as img:
+                original_width, original_height = img.size
+                original_format = img.format or "JPEG"
+                original_mode = img.mode
+                logging.info(f"Image size: {original_width}x{original_height}, Format: {original_format}, Mode: {original_mode}")
+                
+                # If image is very large, use a more aggressive approach
+                if file_size_mb > 10 or (original_width > 5000 and original_height > 5000):
+                    logging.info(f"Large image detected ({file_size_mb:.2f}MB), using staged processing")
+                    
+                    # Use a special approach for extremely large images
+                    # First resize to an intermediate size to avoid memory errors
+                    intermediate_size = min(4000, max(original_width, original_height))
+                    intermediate_file = os.path.join(temp_dir, f"intermediate_{unique_id}_{base_name}")
+                    
+                    # Create a thumbnail with a smaller resolution first
+                    img.thumbnail((intermediate_size, intermediate_size))
+                    img.save(intermediate_file)
+                    
+                    # Force garbage collection after first resize
+                    img = None
+                    gc.collect()
+                    
+                    # Now load the intermediate image and resize to final size
+                    with Image.open(intermediate_file) as intermediate_img:
+                        intermediate_img.thumbnail((max_size, max_size))
+                        intermediate_img.save(temp_file)
+                    
+                    # Remove the intermediate file
+                    try:
+                        os.remove(intermediate_file)
+                    except:
+                        pass
+                        
+                else:
+                    # For smaller images, resize directly
+                    resize_image(input_path, temp_file, max_size)
+        except Exception as img_error:
+            # If metadata extraction fails, try direct resize
+            logging.warning(f"Metadata extraction failed: {str(img_error)}, trying direct resize")
+            resize_image(input_path, temp_file, max_size)
+        
+        # Verify the resized file exists and is valid
+        if not os.path.exists(temp_file) or os.path.getsize(temp_file) == 0:
+            return False, "Resized image file is missing or empty"
+            
+        # Verify we can open the resized image
+        try:
+            with Image.open(temp_file) as test_img:
+                test_img.verify()
+        except Exception as verify_error:
+            return False, f"Resized image verification failed: {str(verify_error)}"
         
         # Force garbage collection to free memory
         gc.collect()
@@ -205,8 +258,8 @@ def process_large_image(input_path, temp_dir=None, max_size=2048):
         try:
             if os.path.exists(temp_file):
                 os.remove(temp_file)
-        except:
-            pass
+        except Exception as cleanup_error:
+            logging.warning(f"Failed to clean up temp file: {str(cleanup_error)}")
         return False, error_msg
 
 def cleanup_image_files(file_paths, delay=0):
@@ -239,21 +292,38 @@ def check_image_corruption(image_path):
         tuple: (is_corrupt, reason)
     """
     try:
+        # First check if the file exists and is not empty
+        if not os.path.exists(image_path):
+            return True, "File does not exist"
+            
+        file_size = os.path.getsize(image_path)
+        if file_size == 0:
+            return True, "File is empty (0 bytes)"
+            
         with Image.open(image_path) as img:
             # Try to load the full image data to check for corruption
             img.load()
             
             # Check for unusual image characteristics
             width, height = img.size
-            aspect_ratio = width / height if height > 0 else 0
             
-            # Check for suspicious aspect ratios
+            # Avoid division by zero
+            if height <= 0:
+                return True, f"Invalid height: {height}"
+                
+            aspect_ratio = width / height
+            
+            # Check for suspicious aspect ratios (extremely wide or tall)
             if aspect_ratio > 20 or aspect_ratio < 0.05:
                 return True, f"Unusual aspect ratio: {aspect_ratio:.2f}"
                 
             # Check for suspicious sizes
             if width < 10 or height < 10:
                 return True, f"Image too small: {width}x{height}"
+            
+            # Check for excessively large dimensions
+            if width > 20000 or height > 20000:
+                return True, f"Image dimensions too large: {width}x{height}"
                 
             # Check for valid bands
             if hasattr(img, 'getbands'):
@@ -261,6 +331,12 @@ def check_image_corruption(image_path):
                 if not bands:
                     return True, "No image bands detected"
             
+            # Check for valid mode
+            if img.mode not in ('RGB', 'RGBA', 'L', 'P', '1'):
+                return True, f"Unsupported image mode: {img.mode}"
+            
+            # If we got this far, the image seems valid
             return False, None
     except Exception as e:
+        logging.error(f"Image corruption check failed: {str(e)}")
         return True, f"Image corruption detected: {str(e)}"

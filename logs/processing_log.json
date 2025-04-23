@@ -495,5 +495,75 @@
   {
     "timestamp": 1744740863.5733726,
     "type": "upload_started"
+  },
+  {
+    "timestamp": 1744748722.7614899,
+    "type": "upload_started"
+  },
+  {
+    "timestamp": 1744792522.5043325,
+    "type": "upload_started"
+  },
+  {
+    "timestamp": "2025-04-16T08:35:23.140563",
+    "type": "processing_step",
+    "step": "extract_metadata",
+    "image_path": "temp/uploads/IMG_3794_2625d19f-7645-4f8f-bb4f-dfd1f9592112.png"
+  },
+  {
+    "timestamp": "2025-04-16T08:35:25.792925",
+    "type": "processing_step",
+    "step": "extract_text",
+    "image_path": "temp/uploads/resized_IMG_3794_2625d19f-7645-4f8f-bb4f-dfd1f9592112.png"
+  },
+  {
+    "timestamp": "2025-04-16T08:35:31.746312",
+    "type": "processing_step",
+    "step": "detect_objects",
+    "image_path": "temp/uploads/resized_IMG_3794_2625d19f-7645-4f8f-bb4f-dfd1f9592112.png"
+  },
+  {
+    "timestamp": 1744794164.516838,
+    "type": "upload_started"
+  },
+  {
+    "timestamp": "2025-04-16T09:02:45.222754",
+    "type": "processing_step",
+    "step": "extract_metadata",
+    "image_path": "temp/uploads/IMG_3794_bb7f6147-bce4-4651-8c1f-91602bf43412.png"
+  },
+  {
+    "timestamp": "2025-04-16T09:02:47.899759",
+    "type": "processing_step",
+    "step": "extract_text",
+    "image_path": "temp/uploads/resized_IMG_3794_bb7f6147-bce4-4651-8c1f-91602bf43412.png"
+  },
+  {
+    "timestamp": "2025-04-16T09:02:54.663756",
+    "type": "processing_step",
+    "step": "detect_objects",
+    "image_path": "temp/uploads/resized_IMG_3794_bb7f6147-bce4-4651-8c1f-91602bf43412.png"
+  },
+  {
+    "timestamp": 1744794661.0805714,
+    "type": "upload_started"
+  },
+  {
+    "timestamp": "2025-04-16T09:11:01.756807",
+    "type": "processing_step",
+    "step": "extract_metadata",
+    "image_path": "temp/uploads/IMG_3794_1f711a86-6810-4b50-ace4-ecd0a00bc952.png"
+  },
+  {
+    "timestamp": "2025-04-16T09:11:04.529651",
+    "type": "processing_step",
+    "step": "extract_text",
+    "image_path": "temp/uploads/resized_IMG_3794_1f711a86-6810-4b50-ace4-ecd0a00bc952.png"
+  },
+  {
+    "timestamp": "2025-04-16T09:11:10.637030",
+    "type": "processing_step",
+    "step": "detect_objects",
+    "image_path": "temp/uploads/resized_IMG_3794_1f711a86-6810-4b50-ace4-ecd0a00bc952.png"
   }
 ]
