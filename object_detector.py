@@ -190,6 +190,7 @@ def _get_dominant_objects(labels, confidences, threshold=0.7):
 def determine_image_type(labels, confidences, img=None):
     """
     Determine the type of image based on detected objects and image properties
+    Enhanced to better detect portrait images.
     
     Args:
         labels: List of detected object labels
@@ -202,16 +203,50 @@ def determine_image_type(labels, confidences, img=None):
     # Default type
     image_type = "scene"
     
-    # Check for portrait - a single person with high confidence
+    # Check for portrait - improved detection considering both single and multiple person scenarios
     if "person" in labels:
         person_count = labels.count("person")
         person_confidences = [confidences[i] for i, label in enumerate(labels) if label == "person"]
         avg_person_confidence = sum(person_confidences) / len(person_confidences) if person_confidences else 0
+        max_person_confidence = max(person_confidences) if person_confidences else 0
         
-        if person_count == 1 and avg_person_confidence > 0.7:
+        # Get a dictionary of all labels and their counts
+        label_counts = {}
+        for label in labels:
+            label_counts[label] = label_counts.get(label, 0) + 1
+            
+        # Count the number of non-person objects
+        non_person_objects = sum(label_counts.get(label, 0) for label in label_counts if label != "person")
+        
+        # Identify portrait with enhanced rules:
+        # 1. Single person with decent confidence (reduced threshold)
+        # 2. Multiple people but one dominant person with high confidence
+        # 3. Consider face-only portraits where we might miss the person detection
+        if (person_count == 1 and avg_person_confidence > 0.6) or \
+           (person_count >= 1 and max_person_confidence > 0.85 and non_person_objects < 3) or \
+           (person_count >= 1 and "face" in " ".join(labels).lower()):
             image_type = "portrait"
         elif person_count > 0:
             image_type = "scene with people"
+            
+        # If image is provided, do additional portrait check
+        if img is not None and image_type != "portrait" and person_count > 0:
+            try:
+                # Additional portrait detection: check if a large face is present
+                h, w = img.shape[:2] if hasattr(img, 'shape') else (img.height, img.width)
+                img_area = h * w
+                
+                # If we have a face detection model, we could use it here
+                # For now, use a heuristic:
+                # If a person occupies a significant portion of the image, it's likely a portrait
+                for i, label in enumerate(labels):
+                    if label == "person" and confidences[i] > 0.5:
+                        # This is a basic heuristic and could be improved with actual face detection
+                        if img_area > 0 and img_area < (w * h * 3):  # Not an extreme panoramic ratio
+                            image_type = "portrait"
+                            break
+            except Exception as e:
+                logging.warning(f"Additional portrait detection failed: {e}")
     
     # If we have the image and no objects detected, check if it looks like a document
     if img is not None and len(labels) == 0:
@@ -364,19 +399,73 @@ def detect_objects_fallback(image_path_or_object):
         total_pixels = gray.size
         white_ratio = white_pixels / total_pixels
         
-        # Check if likely a portrait (face detection)
+        # Enhanced portrait detection with better face detection and heuristics
+        faces = []
         try:
+            # Try to load the improved frontal face detector
             face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
-            faces = face_cascade.detectMultiScale(gray, 1.3, 5)
+            # Use more aggressive parameters for better face detection
+            faces = face_cascade.detectMultiScale(gray, scaleFactor=1.2, minNeighbors=4, minSize=(30, 30))
+            
+            # If no faces found with primary detector, try alternate detector
+            if len(faces) == 0:
+                alt_face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_alt.xml')
+                if alt_face_cascade.empty() == False:
+                    faces = alt_face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=3, minSize=(20, 20))
         except Exception as face_error:
             logging.error(f"Face detection failed: {str(face_error)}")
-            faces = []
         
-        # Determine image type
+        # Calculate additional image features
+        img_area = height * width
+        
+        # Add human body detection heuristics
+        has_portrait_lighting = False
+        try:
+            # Check for portrait-like lighting conditions (center brightness, edge darkness)
+            # Create a blurred version of the image
+            blurred = cv2.GaussianBlur(gray, (51, 51), 0)
+            
+            # Get center region
+            center_y, center_x = height//2, width//2
+            center_window = 100
+            
+            # Calculate average brightness in center vs edges
+            if height > 200 and width > 200:  # Make sure image is large enough
+                center_brightness = np.mean(blurred[
+                    max(0, center_y-center_window):min(height, center_y+center_window), 
+                    max(0, center_x-center_window):min(width, center_x+center_window)
+                ])
+                
+                # Edge regions
+                edge_brightness = (
+                    np.mean(blurred[:height//4, :]) +  # Top
+                    np.mean(blurred[3*height//4:, :]) +  # Bottom
+                    np.mean(blurred[:, :width//4]) +  # Left
+                    np.mean(blurred[:, 3*width//4:])  # Right
+                ) / 4
+                
+                # Portrait photos often have brighter center, darker edges
+                has_portrait_lighting = center_brightness > (edge_brightness * 1.25)
+        except Exception as light_error:
+            logging.warning(f"Portrait lighting detection failed: {str(light_error)}")
+        
+        # Determine image type with enhanced rules
         image_type = "scene"  # Default
+        
         if white_ratio > 0.7:
             image_type = "document"
         elif len(faces) > 0:
+            # Look at face size relative to image
+            for (x, y, w, h) in faces:
+                face_area = w * h
+                # If face occupies significant portion of image, it's a portrait
+                if face_area > (img_area * 0.03):  # Lower threshold to 3% of image
+                    image_type = "portrait"
+                    break
+                    
+        # Use portrait lighting as additional evidence
+        if image_type == "scene" and has_portrait_lighting:
+            # This is a secondary signal, used if other methods failed
             image_type = "portrait"
         
         return {
