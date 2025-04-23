@@ -1363,9 +1363,8 @@ def handle_upload():
                         structured['fallback'] = fallback_output
                         # Add a status field if it doesn't exist
                         if 'status' not in structured:
-                            # Use string value for status
-                            status_value = 'fallback_used'
-                            structured['status'] = status_value
+                            # Add a status field as a dictionary
+                            structured['status'] = {'mode': 'fallback_used'}
                         logging.warning(f"Fallback mechanism used for {secure_name}")
         except Exception as e:
             error_detail = traceback.format_exc()

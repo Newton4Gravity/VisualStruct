@@ -93,7 +93,24 @@ def generate_fallback_output(raw_data):
         if quality_issues:
             quality_note = f"Image quality issues detected: {', '.join(quality_issues)}."
         
-        # Create fallback response with improved diagnostics
+        # Determine dominant color palette based on format
+        color_palette = "neutral or muted colors"
+        if img_format.lower() in ["png", "webp"]:
+            color_palette = "neutral or transparency-friendly colors"
+        elif img_mode in ["L", "1"]:
+            color_palette = "grayscale or monochrome"
+            
+        # Generate prompt based on characteristics
+        if failure_type == "both":
+            suggested_prompt = f"Create a minimalist abstract image with {prompt_style}. Emphasize {format_desc}, soft gradients, and no text or clear figures."
+        elif failure_type == "text_only":
+            suggested_prompt = f"Create an image with abstract shapes that might represent the detected objects. Use {prompt_style} and avoid adding any text."
+        elif failure_type == "visual_only":
+            suggested_prompt = f"Create an abstract representation of a document or text with {prompt_style}. No actual text should be readable."
+        else:
+            suggested_prompt = f"Create a minimal abstract image with {prompt_style}. Avoid text or recognizable objects."
+            
+        # Create enhanced fallback response with improved diagnostics and generation prompts
         return {
             "status": "fallback_mode",
             "timestamp": time.time(),
@@ -101,6 +118,19 @@ def generate_fallback_output(raw_data):
             "failure_type": failure_type,
             "suggested_resolution": resolution,
             "user_friendly_summary": f"{summary} {quality_note}",
+            "suggested_prompt": suggested_prompt,
+            "prompt_for_image_generation": {
+                "prompt_context": "Image failed automated parsing; fallback prompt generated.",
+                "image_description": f"A {img_format} image originally sized at {orig_width}x{orig_height}, resized to {width}x{height}. {summary}",
+                "suggested_prompt_for_generation": suggested_prompt,
+                "style_hints": {
+                    "mood": prompt_tone,
+                    "color_palette": color_palette,
+                    "format": format_desc,
+                    "visual_density": "low",
+                    "text_inclusion": "none"
+                }
+            },
             "technical_details": {
                 "visual_processing_error": visual_error,
                 "text_processing_error": text_error,
@@ -132,32 +162,74 @@ def should_use_fallback(text_data, object_data):
     Returns:
         bool: True if fallback should be used
     """
+    # Handle cases where data is missing or None
+    if not text_data or not object_data:
+        logging.warning("Missing text_data or object_data in fallback check")
+        return True
+        
     # Check for errors in processing
-    object_error = "error" in object_data if object_data else True
-    text_error = "error" in text_data if text_data else True
+    object_error = "error" in object_data
+    text_error = "error" in text_data
     
-    # Check for empty text extraction
-    no_text = not text_data.get("detected_text", []) if text_data else True
+    # Check for empty text extraction with more thorough validation
+    has_detected_text = False
+    if "detected_text" in text_data and isinstance(text_data["detected_text"], list):
+        # Filter out empty text blocks
+        valid_text_blocks = [block for block in text_data["detected_text"] 
+                            if block.get("text", "").strip()]
+        has_detected_text = len(valid_text_blocks) > 0
     
-    # Check for minimal text (less than 10 characters total might indicate failed extraction)
+    no_text = not has_detected_text
+    
+    # Check for meaningful text content (more sophisticated than just character count)
     minimal_text = False
-    if text_data and "detected_text" in text_data:
-        total_chars = sum(len(block.get("text", "")) for block in text_data["detected_text"])
-        minimal_text = 0 < total_chars < 10
+    low_confidence_text = False
     
-    # Check for empty object detection
-    no_objects = object_data.get("count", 0) == 0 if object_data else True
+    if has_detected_text:
+        # Calculate total meaningful content
+        total_chars = sum(len(block.get("text", "").strip()) for block in text_data["detected_text"])
+        minimal_text = 0 < total_chars < 15  # Slightly higher threshold
+        
+        # Check confidence scores if available
+        if all("confidence" in block for block in text_data["detected_text"]):
+            avg_confidence = sum(block.get("confidence", 0) for block in text_data["detected_text"]) / len(text_data["detected_text"])
+            low_confidence_text = avg_confidence < 0.4  # Low confidence threshold
     
-    # Check image type - documents without text or objects likely need fallback
-    image_type = object_data.get("image_type", "unknown").lower() if object_data else "unknown"
+    # Check for empty or low-confidence object detection
+    no_objects = object_data.get("count", 0) == 0
+    low_confidence_objects = False
+    
+    if "items" in object_data and isinstance(object_data["items"], list) and object_data["items"]:
+        # Check if all objects have very low confidence
+        confidences = [item.get("confidence", 0) for item in object_data["items"]]
+        if confidences:
+            avg_confidence = sum(confidences) / len(confidences)
+            low_confidence_objects = avg_confidence < 0.3
+    
+    # Check image type with more nuanced detection
+    image_type = object_data.get("image_type", "unknown").lower()
     is_document = "document" in image_type
+    is_portrait = "portrait" in image_type
+    is_unknown_type = image_type in ["unknown", ""]
     
+    # Use fallback for completely blank or corrupt images
+    corrupt_image = object_data.get("corrupt", False) or text_data.get("corrupt", False)
+    
+    # Integrate all signals for more intelligent fallback decision
     # Use fallback if:
     # 1. Both text and object detection failed completely
     # 2. There was an error in object detection and no text or minimal text found
-    # 3. It's classified as a document but no text was found
+    # 3. It's classified as a document but no text was found (documents should have text)
     # 4. There were explicit errors in both modules
-    return ((no_text and no_objects) or 
-            (object_error and (no_text or minimal_text)) or
-            (is_document and no_text) or
-            (text_error and object_error))
+    # 5. The image is corrupt or reported as unprocessable
+    # 6. Unknown image type with no objects and no text (completely blank or unrecognizable)
+    # 7. Very low confidence in both text and objects (likely garbage results)
+    return (
+        (no_text and no_objects) or 
+        (object_error and (no_text or minimal_text)) or
+        (is_document and no_text) or
+        (text_error and object_error) or
+        corrupt_image or
+        (is_unknown_type and no_objects and no_text) or
+        (low_confidence_text and low_confidence_objects)
+    )

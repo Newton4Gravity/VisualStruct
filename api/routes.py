@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 from PIL import Image, ImageOps
 import io
 import logging
+import time
 from core.fallback import generate_fallback_output, should_use_fallback
 
 router = APIRouter()
@@ -55,15 +56,34 @@ def format_output(image, text_data, object_data, filename="unknown.jpg"):
     }
     
     # Check if we need to use fallback
+    fallback_applied = False
     if should_use_fallback(text_data, object_data):
         logging.info(f"Using fallback mechanism for {filename}")
         fallback_data = generate_fallback_output(response)
         if fallback_data:
             response["fallback"] = fallback_data
+            fallback_applied = True
+            
             # Update summary with fallback info
-            response["summary"]["description"] = "Limited analysis - fallback mode"
+            response["summary"]["description"] = "Limited analysis - fallback mode activated"
             response["summary"]["fallback_mode"] = True
             response["summary"]["fallback_reason"] = fallback_data["reason"]
+            
+            # Add the image generation prompt to the top level for easier access
+            response["suggested_prompt"] = fallback_data.get("suggested_prompt", 
+                "Create a minimalist abstract image with subtle textures.")
+            
+            # Add a flag to indicate fallback was used (for UI handling)
+            response["fallback_used"] = True
+    
+    # Add diagnostic information about processing outcome
+    response["processing_info"] = {
+        "timestamp": time.time(),
+        "fallback_applied": fallback_applied,
+        "text_extraction_success": bool(text_data.get("detected_text", [])),
+        "object_detection_success": bool(object_data.get("count", 0) > 0),
+        "image_type": object_data.get("image_type", "unknown")
+    }
     
     return response
 
